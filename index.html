@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Finanzas" />
+  <meta name="theme-color" content="#0b0f19" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="icon-512.png" />
+  <title>Finanzas — En Vivo</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131a2a;
+      --card-2: #1a2438;
+      --border: #243047;
+      --text: #f3f4f6;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --red: #f43f5e;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+    .app {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; width: 100%; }
+    .title-wrap { min-width: 0; flex: 1; }
+    .title-wrap h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.3px; }
+    .subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .btn-refresh { background: var(--card-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px; font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+    .btn-refresh:disabled { opacity: 0.6; }
+
+    .date-bar { display: grid; grid-template-columns: 40px 1fr 1fr 40px; gap: 6px; margin-bottom: 8px; width: 100%; }
+    .date-picker-row { margin-bottom: 12px; width: 100%; }
+    .date-btn { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; width: 100%; }
+    .date-btn.active { background: rgba(56, 189, 248, 0.16); border-color: var(--blue); color: var(--blue); }
+    .date-btn:disabled { opacity: 0.35; cursor: default; }
+    .date-input { display: block; width: 100%; max-width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 600; font-family: inherit; color-scheme: dark; text-align: center; -webkit-appearance: none; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 15px; margin-bottom: 11px; width: 100%; }
+    .hero { text-align: center; padding: 20px 14px; }
+    .hero.pos { border-color: rgba(16, 185, 129, 0.4); background: linear-gradient(180deg, rgba(16,185,129,0.12) 0%, var(--card) 100%); }
+    .hero.neg { border-color: rgba(244, 63, 94, 0.4); background: linear-gradient(180deg, rgba(244,63,94,0.12) 0%, var(--card) 100%); }
+    .hero-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 600; }
+    .hero-value { font-size: 38px; font-weight: 800; letter-spacing: -1px; margin: 6px 0 10px; }
+    .hero.pos .hero-value { color: var(--green); }
+    .hero.neg .hero-value { color: var(--red); }
+    .pills { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+    .pill { background: var(--card-2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 600; }
+    .pill span { color: var(--muted); font-weight: 500; }
+
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px; margin-bottom: 11px; width: 100%; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; min-width: 0; }
+    .kpi-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi-val { font-size: 20px; font-weight: 700; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); margin-bottom: 9px; }
+
+    .ads-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ads-box label { font-size: 13px; font-weight: 600; }
+    .ads-box small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .ads-input-wrap { display: flex; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 6px 9px; width: 112px; flex-shrink: 0; }
+    .ads-input-wrap span { color: var(--muted); font-weight: 700; margin-right: 4px; }
+    .ads-input-wrap input { background: transparent; border: none; color: var(--text); font-size: 15px; font-weight: 700; width: 100%; outline: none; text-align: right; }
+
+    .row-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .row-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .row-item:first-child { padding-top: 0; }
+    .row-name { font-weight: 600; min-width: 0; }
+    .row-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .pos-txt { color: var(--green); font-weight: 700; }
+    .neg-txt { color: var(--red); font-weight: 700; }
+    .blue-txt { color: var(--blue); font-weight: 700; }
+
+    .status-bar { text-align: center; font-size: 11px; color: var(--muted); margin-top: 6px; }
+    .warning-box { background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a; border-radius: 12px; padding: 10px; font-size: 12px; margin-bottom: 11px; display: none; overflow-wrap: anywhere; word-break: break-word; }
+    .loading { text-align: center; padding: 28px 10px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; word-break: break-word; }
+    .sheet-link { display: block; text-align: center; color: var(--blue); text-decoration: none; font-size: 13px; font-weight: 600; margin-top: 12px; }
+
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
+    .field input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 15px; font-weight: 600; outline: none; }
+    .field input:focus { border-color: var(--blue); }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .adv-toggle { background: none; border: none; color: var(--blue); font-size: 12px; font-weight: 600; cursor: pointer; margin: 4px 0 10px; }
+    .kpi-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+    .kpi-table th { text-align: left; color: var(--muted); font-size: 10px; text-transform: uppercase; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+    .kpi-table th:not(:first-child), .kpi-table td:not(:first-child) { text-align: right; }
+    .kpi-table td { padding: 7px 4px; border-bottom: 1px solid rgba(36, 48, 71, 0.5); }
+    .kpi-table tr:last-child td { border-bottom: none; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge.ok { background: rgba(16, 185, 129, 0.16); color: var(--green); }
+    .badge.warn { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+    .badge.bad { background: rgba(244, 63, 94, 0.16); color: var(--red); }
+    .btn-primary { width: 100%; background: var(--green); color: #052e16; border: none; border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 800; cursor: pointer; margin-top: 8px; }
+    .btn-primary:disabled { opacity: 0.6; }
+    .btn-ghost { background: var(--card-2); color: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .btn-danger { background: rgba(244, 63, 94, 0.12); color: var(--red); border: 1px solid rgba(244, 63, 94, 0.3); border-radius: 8px; padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .test-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
+    .test-card-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+    .mini-stat { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 7px 6px; text-align: center; }
+    .mini-stat small { display: block; font-size: 9px; color: var(--muted); text-transform: uppercase; }
+    .mini-stat b { font-size: 13px; margin-top: 2px; display: block; }
+    .test-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: none; }
+    .test-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+    .lock-screen { display: none; min-height: 85vh; align-items: center; justify-content: center; }
+    .lock-card { width: 100%; max-width: 360px; text-align: center; }
+    .lock-card h2 { font-size: 20px; margin-bottom: 6px; }
+    .lock-card p { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+
+    .bottom-nav {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: rgba(11, 15, 25, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+      z-index: 50;
+    }
+    .bottom-nav-inner { max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; }
+    .nav-btn { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; }
+    .nav-btn.active { background: rgba(56, 189, 248, 0.16); border-color: var(--blue); color: var(--blue); }
+    .nav-btn.cta { background: var(--green); border-color: var(--green); color: #052e16; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- PANTALLA DE CLAVE PRIVADA (si no tiene key guardada) -->
+    <div id="lockScreen" class="lock-screen">
+      <div class="card lock-card">
+        <h2>Finanzas Privadas</h2>
+        <p>Ingresa tu clave de acceso una sola vez para desbloquear este dispositivo.</p>
+        <div class="field">
+          <input id="keyInput" type="password" placeholder="Clave privada" />
+        </div>
+        <button class="btn-primary" onclick="submitKey()">Entrar</button>
+      </div>
+    </div>
+
+    <div id="mainApp" style="display:none;">
+      <div id="viewDashboard">
+        <div class="header">
+          <div class="title-wrap"><h1>Finanzas En Vivo</h1><div class="subtitle" id="subDate">Cargando hora NY...</div></div>
+          <button class="btn-refresh" id="btnRefresh" onclick="loadData(selectedDate)">↻ Actualizar</button>
+        </div>
+        <div class="date-bar">
+          <button class="date-btn" id="btnPrev" onclick="shiftDay(-1)">◀</button>
+          <button class="date-btn active" id="btnToday" onclick="selectQuickDay(0)">Hoy</button>
+          <button class="date-btn" id="btnYest" onclick="selectQuickDay(-1)">Ayer</button>
+          <button class="date-btn" id="btnNext" onclick="shiftDay(1)">▶</button>
+        </div>
+        <div class="date-picker-row"><input class="date-input" id="datePicker" type="date" onchange="onDatePickerChange()" /></div>
+        <div id="loadingBox" class="loading">Consultando Shopify y tipo de cambio en vivo...</div>
+        <div id="content" style="display:none;">
+          <div id="warningBox" class="warning-box"></div>
+          <div id="heroCard" class="card hero pos">
+            <div class="hero-label" id="heroLabel">Profit Hoy (USD)</div>
+            <div class="hero-value" id="heroProfit">$0.00</div>
+            <div class="pills">
+              <div class="pill"><span>Margen </span><b id="pillMargin">0.0%</b></div>
+              <div class="pill"><span>ROAS </span><b id="pillRoas">0.00x</b></div>
+              <div class="pill"><span>Cashback </span><b id="pillCashback" class="blue-txt">+$0.00</b></div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="kpi"><div class="kpi-label" id="lblSales">Ventas Hoy</div><div class="kpi-val" id="kpiSales">$0.00</div><div class="kpi-sub" id="kpiFx">TC: --</div></div>
+            <div class="kpi"><div class="kpi-label" id="lblOrders">Pedidos Hoy</div><div class="kpi-val" id="kpiOrders">0</div><div class="kpi-sub" id="kpiAov">AOV: $0.00</div></div>
+            <div class="kpi"><div class="kpi-label" id="lblCogs">COGS Hoy</div><div class="kpi-val" id="kpiCogs">$0.00</div><div class="kpi-sub" id="kpiAvgCogs">Avg: $0.00</div></div>
+            <div class="kpi"><div class="kpi-label" id="lblFees">Fees (7%)</div><div class="kpi-val" id="kpiFees">$0.00</div><div class="kpi-sub" id="kpiAdsSub">Ads: $0.00</div></div>
+          </div>
+          <div class="card" id="manualAdsCard">
+            <div class="ads-box">
+              <div><label for="manualAdsInput" id="lblAdsInput">Gasto Ads Hoy (USD)</label><small>Recalcula profit, cashback 1.5% y ROAS al instante</small></div>
+              <div class="ads-input-wrap"><span>$</span><input id="manualAdsInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" oninput="onManualAdsChange()" /></div>
+            </div>
+          </div>
+          <div class="card"><div class="section-title" id="prodTitle">Por Producto (Hoy)</div><div id="productsList"><div class="row-item"><span class="row-meta">Sin pedidos hoy todavía.</span></div></div></div>
+          <div class="card">
+            <div class="section-title" id="monthTitle">Resumen del Mes</div>
+            <div class="row-item"><span class="row-name">Pedidos del Mes</span><b id="mOrders">0</b></div>
+            <div class="row-item"><span class="row-name">Revenue del Mes</span><b id="mSales">$0.00</b></div>
+            <div class="row-item"><span class="row-name">Profit del Mes</span><b id="mProfit" class="pos-txt">$0.00</b></div>
+            <div class="row-item"><span class="row-name">Margen del Mes</span><b id="mMargin">0.0%</b></div>
+            <div class="row-item"><span class="row-name">Proyección Profit Mes</span><b id="mProjProfit">$0.00</b></div>
+          </div>
+          <div class="status-bar" id="statusBar">Actualizado --</div>
+          <a class="sheet-link" id="sheetLink" href="#" target="_blank">Abrir Google Sheet completo ↗</a>
+        </div>
+      </div>
+
+      <div id="viewTests" style="display:none;">
+        <div class="header">
+          <div class="title-wrap"><h1>Productos en Testeo</h1><div class="subtitle">Compara tus números antes de lanzar</div></div>
+          <button class="btn-refresh" onclick="openNewTestForm(null)">+ Nuevo</button>
+        </div>
+        <div id="savedTestsList"></div>
+      </div>
+
+      <div id="viewNewTest" style="display:none;">
+        <div class="header">
+          <div class="title-wrap"><h1 id="formTitle">Nuevo Producto</h1><div class="subtitle">Calculadora Breakeven y KPIs Objetivo</div></div>
+          <button class="btn-refresh" onclick="switchView('tests')">✕ Cerrar</button>
+        </div>
+        <div class="card">
+          <input type="hidden" id="tId" value="" />
+          <div class="field"><label>Nombre del Producto</label><input id="tName" type="text" placeholder="Ej. Sérum Vitamina C" oninput="updateCalcPreview()" /></div>
+          <div class="grid-3">
+            <div class="field"><label>AOV ($)</label><input id="tAov" type="number" inputmode="decimal" step="0.01" value="54" oninput="updateCalcPreview()" /></div>
+            <div class="field"><label>COGS ($)</label><input id="tCogs" type="number" inputmode="decimal" step="0.01" value="22" oninput="updateCalcPreview()" /></div>
+            <div class="field"><label>Margen %</label><input id="tMargin" type="number" inputmode="decimal" step="0.1" value="20" oninput="updateCalcPreview()" /></div>
+          </div>
+          <button class="adv-toggle" type="button" onclick="toggleAdv()">⚙ Variables avanzadas (Fee 7%, Fijo $1, ATC/IC/CVR)</button>
+          <div id="advBox" style="display:none;">
+            <div class="grid-3">
+              <div class="field"><label>Fee %</label><input id="tFee" type="number" inputmode="decimal" step="0.1" value="7" oninput="updateCalcPreview()" /></div>
+              <div class="field"><label>Fijo ($)</label><input id="tFixed" type="number" inputmode="decimal" step="0.1" value="1" oninput="updateCalcPreview()" /></div>
+              <div class="field"><label>Cashback %</label><input id="tCb" type="number" inputmode="decimal" step="0.1" value="1.5" oninput="updateCalcPreview()" /></div>
+            </div>
+            <div class="grid-3">
+              <div class="field"><label>ATC %</label><input id="tAtc" type="number" inputmode="decimal" step="0.1" value="10" oninput="updateCalcPreview()" /></div>
+              <div class="field"><label>IC %</label><input id="tIc" type="number" inputmode="decimal" step="0.1" value="6" oninput="updateCalcPreview()" /></div>
+              <div class="field"><label>CVR %</label><input id="tCvr" type="number" inputmode="decimal" step="0.1" value="2" oninput="updateCalcPreview()" /></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <div class="section-title" style="margin:0;">Resultados en Vivo</div>
+            <span id="calcBadge" class="badge ok">Testeable</span>
+          </div>
+          <table class="kpi-table"><thead><tr><th>Métrica</th><th>Breakeven</th><th>Objetivo</th></tr></thead><tbody id="calcTableBody"></tbody></table>
+          <button class="btn-primary" id="btnSaveTest" onclick="saveCurrentTestProduct()">Guardar Producto</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bottomNav" class="bottom-nav" style="display:none;">
+    <div class="bottom-nav-inner">
+      <button class="nav-btn active" id="navDash" onclick="switchView('dash')">📊 Hoy</button>
+      <button class="nav-btn" id="navTests" onclick="switchView('tests')">🧪 Testeo</button>
+      <button class="nav-btn cta" id="navNew" onclick="openNewTestForm(null)">+ Nuevo Producto</button>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbzslq0pmYXe31qMdj3WhtfJ6V8ZqWNpBrQ5n9cFYiwWSalabmpQsS-d0i8MWgzuzaY_/exec";
+    let dashboardKey = "";
+    let currentData = null, selectedDate = null, nyTodayDate = null, savedTests = [];
+
+    function initAuth() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlKey = (urlParams.get('key') || '').trim();
+      if (urlKey) {
+        dashboardKey = urlKey;
+        try { localStorage.setItem('finanzas_key', urlKey); } catch (e) {}
+        try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+      } else {
+        try { dashboardKey = (localStorage.getItem('finanzas_key') || '').trim(); } catch (e) {}
+      }
+
+      if (!dashboardKey) {
+        document.getElementById('lockScreen').style.display = 'flex';
+        document.getElementById('mainApp').style.display = 'none';
+        document.getElementById('bottomNav').style.display = 'none';
+      } else {
+        document.getElementById('lockScreen').style.display = 'none';
+        document.getElementById('mainApp').style.display = 'block';
+        document.getElementById('bottomNav').style.display = 'block';
+        loadData(null);
+      }
+    }
+
+    function submitKey() {
+      const k = (document.getElementById('keyInput').value || '').trim();
+      if (!k) return;
+      dashboardKey = k;
+      try { localStorage.setItem('finanzas_key', k); } catch (e) {}
+      initAuth();
+    }
+
+    function fmtUsd(n, withSign) {
+      const val = Number(n || 0);
+      const abs = Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (withSign) return (val >= 0 ? '+$' : '-$') + abs;
+      return (val < 0 ? '-$' : '$') + abs;
+    }
+
+    function switchView(name) {
+      document.getElementById('viewDashboard').style.display = name === 'dash' ? 'block' : 'none';
+      document.getElementById('viewTests').style.display = name === 'tests' ? 'block' : 'none';
+      document.getElementById('viewNewTest').style.display = name === 'new' ? 'block' : 'none';
+      document.getElementById('navDash').className = 'nav-btn' + (name === 'dash' ? ' active' : '');
+      document.getElementById('navTests').className = 'nav-btn' + (name === 'tests' ? ' active' : '');
+      if (name === 'tests') renderSavedTests();
+      window.scrollTo(0, 0);
+    }
+
+    function toggleAdv() { const box = document.getElementById('advBox'); box.style.display = box.style.display === 'none' ? 'block' : 'none'; }
+
+    function computeKpis(p) {
+      const aov = Number(p.aov || 0), cogs = Number(p.cogs || 0), fee = Number(p.feePct || 0) / 100;
+      const fixed = Number(p.fixed || 0), mg = Number(p.targetMarginPct || 0) / 100, cb = Number(p.cashbackPct || 0) / 100;
+      const atc = Number(p.atcPct || 10), ic = Number(p.icPct || 6), cvr = Number(p.cvrPct || 2);
+      const cppBe = aov * (1 - fee) - cogs - fixed;
+      const cppBeCb = cb < 1 ? cppBe / (1 - cb) : cppBe;
+      const cpicBe = ic > 0 ? cppBe * (cvr / ic) : 0, cpatcBe = atc > 0 ? cppBe * (cvr / atc) : 0, cpvcBe = cppBe * (cvr / 100);
+      const roasBe = cppBe > 0 ? aov / cppBe : 0;
+      const cppObj = aov * (1 - fee - mg) - cogs - fixed;
+      const cpicObj = ic > 0 ? cppObj * (cvr / ic) : 0, cpatcObj = atc > 0 ? cppObj * (cvr / atc) : 0, cpvcObj = cppObj * (cvr / 100);
+      const roasObj = cppObj > 0 ? aov / cppObj : 0, profitPerOrder = aov * mg;
+      return { cppBe, cppBeCb, cpicBe, cpatcBe, cpvcBe, roasBe, cppObj, cpicObj, cpatcObj, cpvcObj, roasObj, profitPerOrder };
+    }
+
+    function getFormValues() {
+      return {
+        id: document.getElementById('tId').value || '', name: document.getElementById('tName').value.trim(),
+        aov: parseFloat(document.getElementById('tAov').value) || 0, cogs: parseFloat(document.getElementById('tCogs').value) || 0,
+        targetMarginPct: parseFloat(document.getElementById('tMargin').value) || 0, feePct: parseFloat(document.getElementById('tFee').value) || 0,
+        fixed: parseFloat(document.getElementById('tFixed').value) || 0, cashbackPct: parseFloat(document.getElementById('tCb').value) || 0,
+        atcPct: parseFloat(document.getElementById('tAtc').value) || 10, icPct: parseFloat(document.getElementById('tIc').value) || 6,
+        cvrPct: parseFloat(document.getElementById('tCvr').value) || 2
+      };
+    }
+
+    function updateCalcPreview() {
+      const k = computeKpis(getFormValues());
+      const badge = document.getElementById('calcBadge');
+      if (k.cppBe <= 0 || k.cppObj <= 0) { badge.className = 'badge bad'; badge.textContent = 'No da margen'; }
+      else if (k.roasBe <= 2.1) { badge.className = 'badge ok'; badge.textContent = 'Muy testeable'; }
+      else if (k.roasBe <= 2.6) { badge.className = 'badge warn'; badge.textContent = 'Ajustado'; }
+      else { badge.className = 'badge bad'; badge.textContent = 'Exigente'; }
+      document.getElementById('calcTableBody').innerHTML = `
+        <tr><td><b>CPP</b></td><td><b>${fmtUsd(k.cppBe, false)}</b></td><td class="pos-txt">${fmtUsd(k.cppObj, false)}</td></tr>
+        <tr><td>CPIC</td><td>${fmtUsd(k.cpicBe, false)}</td><td>${fmtUsd(k.cpicObj, false)}</td></tr>
+        <tr><td>CPATC</td><td>${fmtUsd(k.cpatcBe, false)}</td><td>${fmtUsd(k.cpatcObj, false)}</td></tr>
+        <tr><td>CPVC</td><td>${fmtUsd(k.cpvcBe, false)}</td><td>${fmtUsd(k.cpvcObj, false)}</td></tr>
+        <tr><td><b>ROAS</b></td><td><b>${k.roasBe.toFixed(2)}x</b></td><td class="blue-txt">${k.roasObj.toFixed(2)}x</td></tr>
+        <tr><td>CPP c/ Cashback</td><td class="blue-txt">${fmtUsd(k.cppBeCb, false)}</td><td class="pos-txt">+${fmtUsd(k.profitPerOrder, false)}/ped</td></tr>`;
+    }
+
+    function openNewTestForm(existing) {
+      document.getElementById('formTitle').textContent = existing ? 'Editar Producto' : 'Nuevo Producto';
+      document.getElementById('tId').value = existing ? existing.id : '';
+      document.getElementById('tName').value = existing ? existing.name : '';
+      document.getElementById('tAov').value = existing ? existing.aov : 54;
+      document.getElementById('tCogs').value = existing ? existing.cogs : 22;
+      document.getElementById('tMargin').value = existing ? existing.targetMarginPct : 20;
+      document.getElementById('tFee').value = existing ? existing.feePct : (currentData ? Math.round(currentData.feeRate * 100) : 7);
+      document.getElementById('tFixed').value = existing ? existing.fixed : 1;
+      document.getElementById('tCb').value = existing ? existing.cashbackPct : (currentData ? Number((currentData.cashbackRate * 100).toFixed(1)) : 1.5);
+      document.getElementById('tAtc').value = existing ? existing.atcPct : 10;
+      document.getElementById('tIc').value = existing ? existing.icPct : 6;
+      document.getElementById('tCvr').value = existing ? existing.cvrPct : 2;
+      document.getElementById('advBox').style.display = 'none';
+      updateCalcPreview();
+      switchView('new');
+    }
+
+    async function saveCurrentTestProduct() {
+      const vals = getFormValues();
+      if (!vals.name) { alert('Ponle un nombre al producto.'); return; }
+      const btn = document.getElementById('btnSaveTest');
+      btn.disabled = true; btn.textContent = 'Guardando...';
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveTest', key: dashboardKey, item: vals })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Error guardando');
+        savedTests = json.testProducts || [];
+        switchView('tests');
+      } catch (err) {
+        alert('Error guardando: ' + (err && err.message ? err.message : err));
+      } finally {
+        btn.disabled = false; btn.textContent = 'Guardar Producto';
+      }
+    }
+
+    async function removeTestProduct(id) {
+      if (!confirm('¿Eliminar este producto de testeo?')) return;
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'deleteTest', key: dashboardKey, id: id })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Error eliminando');
+        savedTests = json.testProducts || [];
+        renderSavedTests();
+      } catch (err) {
+        alert('Error: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    function toggleTestDetail(id) { const el = document.getElementById('td_' + id); if (el) el.style.display = el.style.display === 'block' ? 'none' : 'block'; }
+
+    function renderSavedTests() {
+      const box = document.getElementById('savedTestsList');
+      if (!savedTests || savedTests.length === 0) {
+        box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);padding:26px 14px;">Aún no tienes productos guardados.<br/><br/>Toca <b>+ Nuevo Producto</b> abajo para evaluar uno y guardarlo aquí.</div>';
+        return;
+      }
+      box.innerHTML = savedTests.map(p => {
+        const k = computeKpis(p);
+        const cls = (k.cppBe <= 0 || k.cppObj <= 0) ? 'bad' : (k.roasBe <= 2.1 ? 'ok' : (k.roasBe <= 2.6 ? 'warn' : 'bad'));
+        const lbl = cls === 'ok' ? 'Muy testeable' : (cls === 'warn' ? 'Ajustado' : 'Exigente');
+        return `<div class="card">
+          <div class="test-card-head" onclick="toggleTestDetail('${p.id}')">
+            <div><div class="row-name" style="font-size:15px;">${p.name}</div><div class="row-meta">AOV ${fmtUsd(p.aov, false)} · COGS ${fmtUsd(p.cogs, false)} · Obj ${p.targetMarginPct}%</div></div>
+            <span class="badge ${cls}">${lbl}</span>
+          </div>
+          <div class="test-card-stats" onclick="toggleTestDetail('${p.id}')">
+            <div class="mini-stat"><small>CPP BE</small><b>${fmtUsd(k.cppBe, false)}</b></div>
+            <div class="mini-stat"><small>CPP Obj</small><b class="pos-txt">${fmtUsd(k.cppObj, false)}</b></div>
+            <div class="mini-stat"><small>ROAS BE</small><b class="blue-txt">${k.roasBe.toFixed(2)}x</b></div>
+          </div>
+          <div class="test-detail" id="td_${p.id}">
+            <table class="kpi-table"><thead><tr><th>Métrica</th><th>Breakeven</th><th>Objetivo</th></tr></thead><tbody>
+              <tr><td>CPP</td><td><b>${fmtUsd(k.cppBe, false)}</b></td><td class="pos-txt">${fmtUsd(k.cppObj, false)}</td></tr>
+              <tr><td>CPIC</td><td>${fmtUsd(k.cpicBe, false)}</td><td>${fmtUsd(k.cpicObj, false)}</td></tr>
+              <tr><td>CPATC</td><td>${fmtUsd(k.cpatcBe, false)}</td><td>${fmtUsd(k.cpatcObj, false)}</td></tr>
+              <tr><td>CPVC</td><td>${fmtUsd(k.cpvcBe, false)}</td><td>${fmtUsd(k.cpvcObj, false)}</td></tr>
+              <tr><td>ROAS</td><td><b>${k.roasBe.toFixed(2)}x</b></td><td class="blue-txt">${k.roasObj.toFixed(2)}x</td></tr>
+              <tr><td>CPP c/ CB ${p.cashbackPct}%</td><td class="blue-txt">${fmtUsd(k.cppBeCb, false)}</td><td class="pos-txt">+${fmtUsd(k.profitPerOrder, false)}/ped</td></tr>
+            </tbody></table>
+            <div class="test-actions">
+              <button class="btn-ghost" onclick='openNewTestForm(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Editar</button>
+              <button class="btn-danger" onclick="removeTestProduct('${p.id}')">Eliminar</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function addDays(dateStr, delta) { const p = dateStr.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + delta)).toISOString().slice(0, 10); }
+    function selectQuickDay(o) { if (!nyTodayDate) return; loadData(addDays(nyTodayDate, o)); }
+    function shiftDay(d) { const b = selectedDate || nyTodayDate; if (!b) return; const t = addDays(b, d); if (nyTodayDate && t > nyTodayDate) return; loadData(t); }
+    function onDatePickerChange() { const v = document.getElementById('datePicker').value; if (v) loadData(v); }
+    function getStoredAdsKey(dateStr) { return 'manual_ads_' + dateStr; }
+    function onManualAdsChange() { if (!currentData) return; const v = parseFloat(document.getElementById('manualAdsInput').value) || 0; try { localStorage.setItem(getStoredAdsKey(currentData.selectedDate), String(v)); } catch (e) {} render(); }
+
+    function render() {
+      const d = currentData; if (!d) return;
+      const dayLabel = d.isToday ? 'Hoy' : d.selectedDate, yestDate = addDays(d.todayDate, -1);
+      const dp = document.getElementById('datePicker'); dp.max = d.todayDate; dp.value = d.selectedDate;
+      document.getElementById('btnToday').className = 'date-btn' + (d.selectedDate === d.todayDate ? ' active' : '');
+      document.getElementById('btnYest').className = 'date-btn' + (d.selectedDate === yestDate ? ' active' : '');
+      document.getElementById('btnNext').disabled = (d.selectedDate >= d.todayDate);
+      document.getElementById('heroLabel').textContent = `Profit ${dayLabel} (USD)`;
+      document.getElementById('lblSales').textContent = `Ventas ${dayLabel}`;
+      document.getElementById('lblOrders').textContent = `Pedidos ${dayLabel}`;
+      document.getElementById('lblCogs').textContent = `COGS ${dayLabel}`;
+      document.getElementById('lblAdsInput').textContent = `Gasto Ads ${dayLabel} (USD)`;
+      document.getElementById('prodTitle').textContent = `Por Producto (${dayLabel})`;
+      const metaConnected = d.metaConnected;
+      document.getElementById('manualAdsCard').style.display = metaConnected ? 'none' : 'block';
+      const manualAds = metaConnected ? 0 : (parseFloat(document.getElementById('manualAdsInput').value) || 0);
+      const adSpend = metaConnected ? d.today.adSpend : manualAds;
+      const sales = d.today.sales, cogs = d.today.cogs, orders = d.today.orders;
+      const fees = sales * d.feeRate, cashback = adSpend * d.cashbackRate;
+      const profit = sales + cashback - (cogs + adSpend + fees);
+      const margin = sales > 0 ? (profit / sales) * 100 : 0, roas = adSpend > 0 ? (sales / adSpend) : 0;
+      document.getElementById('subDate').textContent = d.isToday ? `${d.selectedDate} · ${d.nyTime} NY (en vivo)` : `${d.selectedDate} · Histórico (hora NY)`;
+      const warnBox = document.getElementById('warningBox');
+      if (d.warnings && d.warnings.length > 0) { warnBox.style.display = 'block'; warnBox.textContent = 'Aviso: ' + d.warnings.join(' · '); } else { warnBox.style.display = 'none'; }
+      const heroCard = document.getElementById('heroCard'); heroCard.className = 'card hero ' + (profit >= 0 ? 'pos' : 'neg');
+      document.getElementById('heroProfit').textContent = fmtUsd(profit, true);
+      document.getElementById('pillMargin').textContent = margin.toFixed(1) + '%';
+      document.getElementById('pillRoas').textContent = roas.toFixed(2) + 'x';
+      document.getElementById('pillCashback').textContent = '+' + fmtUsd(cashback, false);
+      document.getElementById('kpiSales').textContent = fmtUsd(sales, false);
+      document.getElementById('kpiFx').textContent = `1 USD = ${d.mxnPerUsd} MXN`;
+      document.getElementById('kpiOrders').textContent = orders.toLocaleString('en-US');
+      document.getElementById('kpiAov').textContent = 'AOV: ' + fmtUsd(orders > 0 ? sales / orders : 0, false);
+      document.getElementById('kpiCogs').textContent = fmtUsd(cogs, false);
+      document.getElementById('kpiAvgCogs').textContent = 'Avg: ' + fmtUsd(orders > 0 ? cogs / orders : 0, false);
+      document.getElementById('lblFees').textContent = `Fees (${Math.round(d.feeRate * 100)}%)`;
+      document.getElementById('kpiFees').textContent = fmtUsd(fees, false);
+      document.getElementById('kpiAdsSub').textContent = 'Ads: ' + fmtUsd(adSpend, false);
+      const pList = document.getElementById('productsList');
+      if (!d.products || d.products.length === 0) { pList.innerHTML = `<div class="row-item"><span class="row-meta">Sin pedidos en ${dayLabel}.</span></div>`; }
+      else {
+        pList.innerHTML = d.products.map(p => {
+          const pProfit = p.sales + p.adSpend * d.cashbackRate - (p.cogs + p.adSpend + p.sales * d.feeRate);
+          return `<div class="row-item"><div><div class="row-name">${p.name}</div><div class="row-meta">${p.orders} pedidos · Ventas ${fmtUsd(p.sales, false)} · COGS ${fmtUsd(p.cogs, false)}</div></div><div class="${pProfit >= 0 ? 'pos-txt' : 'neg-txt'}">${fmtUsd(pProfit, true)}</div></div>`;
+        }).join('');
+      }
+      const mOrders = d.monthClosed.orders + orders, mSales = d.monthClosed.sales + sales, mProfit = d.monthClosed.profit + profit;
+      const mMargin = mSales > 0 ? (mProfit / mSales) * 100 : 0;
+      const activeDays = d.monthClosed.daysCount + (orders > 0 || adSpend > 0 ? 1 : 0);
+      const projProfit = activeDays > 0 ? (mProfit / activeDays) * d.monthClosed.daysInMonth : 0;
+      document.getElementById('monthTitle').textContent = `Mes ${d.monthClosed.label}`;
+      document.getElementById('mOrders').textContent = mOrders.toLocaleString('en-US');
+      document.getElementById('mSales').textContent = fmtUsd(mSales, false);
+      const mProfitEl = document.getElementById('mProfit'); mProfitEl.textContent = fmtUsd(mProfit, true); mProfitEl.className = mProfit >= 0 ? 'pos-txt' : 'neg-txt';
+      document.getElementById('mMargin').textContent = mMargin.toFixed(1) + '%';
+      document.getElementById('mProjProfit').textContent = fmtUsd(projProfit, true);
+      document.getElementById('statusBar').textContent = `Última actualización: ${d.nyTime} hora NY`;
+      document.getElementById('sheetLink').href = d.sheetUrl;
+    }
+
+    async function loadData(targetDate) {
+      const btn = document.getElementById('btnRefresh'); btn.disabled = true; btn.textContent = 'Cargando...';
+      try {
+        let url = `${API_URL}?api=1&key=${encodeURIComponent(dashboardKey)}`;
+        if (targetDate) url += `&date=${encodeURIComponent(targetDate)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (!json.ok) {
+          if (String(json.error || '').includes('Clave')) {
+            try { localStorage.removeItem('finanzas_key'); } catch (e) {}
+            dashboardKey = '';
+            initAuth();
+            return;
+          }
+          throw new Error(json.error || 'Error API');
+        }
+        const data = json.data;
+        currentData = data; selectedDate = data.selectedDate; nyTodayDate = data.todayDate; savedTests = data.testProducts || [];
+        if (!data.metaConnected) { try { const s = localStorage.getItem(getStoredAdsKey(data.selectedDate)); document.getElementById('manualAdsInput').value = s !== null ? s : ''; } catch (e) {} }
+        document.getElementById('loadingBox').style.display = 'none';
+        document.getElementById('content').style.display = 'block';
+        render();
+      } catch (err) {
+        document.getElementById('loadingBox').style.display = 'block';
+        document.getElementById('loadingBox').textContent = 'Error cargando datos: ' + (err && err.message ? err.message : err);
+      } finally {
+        btn.disabled = false; btn.textContent = '↻ Actualizar';
+      }
+    }
+
+    initAuth();
+  </script>
+</body>
+</html>
