@@ -49,12 +49,15 @@
     .btn-refresh { background: var(--card-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px; font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
     .btn-refresh:disabled { opacity: 0.6; }
 
-    .date-bar { display: grid; grid-template-columns: 40px 1fr 1fr 40px; gap: 6px; margin-bottom: 8px; width: 100%; }
-    .date-picker-row { margin-bottom: 12px; width: 100%; }
+    .date-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; width: 100%; }
+    .date-range-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; margin-bottom: 12px; width: 100%; }
+    .range-sep { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .date-field { min-width: 0; }
+    .date-field small { display: block; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 3px; text-align: center; }
     .date-btn { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; width: 100%; }
     .date-btn.active { background: rgba(56, 189, 248, 0.16); border-color: var(--blue); color: var(--blue); }
     .date-btn:disabled { opacity: 0.35; cursor: default; }
-    .date-input { display: block; width: 100%; max-width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 600; font-family: inherit; color-scheme: dark; text-align: center; -webkit-appearance: none; }
+    .date-input { display: block; width: 100%; max-width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 7px 6px; font-size: 12px; font-weight: 600; font-family: inherit; color-scheme: dark; text-align: center; -webkit-appearance: none; }
 
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 15px; margin-bottom: 11px; width: 100%; }
     .hero { text-align: center; padding: 20px 14px; }
@@ -162,15 +165,25 @@
       <div id="viewDashboard">
         <div class="header">
           <div class="title-wrap"><h1>Finanzas En Vivo</h1><div class="subtitle" id="subDate">Cargando hora NY...</div></div>
-          <button class="btn-refresh" id="btnRefresh" onclick="loadData(selectedDate)">↻ Actualizar</button>
+          <button class="btn-refresh" id="btnRefresh" onclick="loadData(selectedStart, selectedEnd)">↻ Actualizar</button>
         </div>
         <div class="date-bar">
-          <button class="date-btn" id="btnPrev" onclick="shiftDay(-1)">◀</button>
-          <button class="date-btn active" id="btnToday" onclick="selectQuickDay(0)">Hoy</button>
-          <button class="date-btn" id="btnYest" onclick="selectQuickDay(-1)">Ayer</button>
-          <button class="date-btn" id="btnNext" onclick="shiftDay(1)">▶</button>
+          <button class="date-btn active" id="btnToday" onclick="selectPreset('today')">Hoy</button>
+          <button class="date-btn" id="btnYest" onclick="selectPreset('yesterday')">Ayer</button>
+          <button class="date-btn" id="btn7d" onclick="selectPreset('7d')">7 días</button>
+          <button class="date-btn" id="btnMonth" onclick="selectPreset('month')">Este Mes</button>
         </div>
-        <div class="date-picker-row"><input class="date-input" id="datePicker" type="date" onchange="onDatePickerChange()" /></div>
+        <div class="date-range-row">
+          <div class="date-field">
+            <small>Desde</small>
+            <input class="date-input" id="startPicker" type="date" onchange="onRangePickerChange()" />
+          </div>
+          <span class="range-sep">→</span>
+          <div class="date-field">
+            <small>Hasta</small>
+            <input class="date-input" id="endPicker" type="date" onchange="onRangePickerChange()" />
+          </div>
+        </div>
         <div id="loadingBox" class="loading">Consultando Shopify y tipo de cambio en vivo...</div>
         <div id="content" style="display:none;">
           <div id="warningBox" class="warning-box"></div>
@@ -267,7 +280,7 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzslq0pmYXe31qMdj3WhtfJ6V8ZqWNpBrQ5n9cFYiwWSalabmpQsS-d0i8MWgzuzaY_/exec";
     let dashboardKey = "";
-    let currentData = null, selectedDate = null, nyTodayDate = null, savedTests = [];
+    let currentData = null, selectedStart = null, selectedEnd = null, nyTodayDate = null, savedTests = [];
 
     function initAuth() {
       const urlParams = new URLSearchParams(window.location.search);
@@ -458,25 +471,56 @@
     }
 
     function addDays(dateStr, delta) { const p = dateStr.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + delta)).toISOString().slice(0, 10); }
-    function selectQuickDay(o) { if (!nyTodayDate) return; loadData(addDays(nyTodayDate, o)); }
-    function shiftDay(d) { const b = selectedDate || nyTodayDate; if (!b) return; const t = addDays(b, d); if (nyTodayDate && t > nyTodayDate) return; loadData(t); }
-    function onDatePickerChange() { const v = document.getElementById('datePicker').value; if (v) loadData(v); }
-    function getStoredAdsKey(dateStr) { return 'manual_ads_' + dateStr; }
-    function onManualAdsChange() { if (!currentData) return; const v = parseFloat(document.getElementById('manualAdsInput').value) || 0; try { localStorage.setItem(getStoredAdsKey(currentData.selectedDate), String(v)); } catch (e) {} render(); }
+    function selectPreset(preset) {
+      if (!nyTodayDate) return;
+      if (preset === 'today') return loadData(nyTodayDate, nyTodayDate);
+      if (preset === 'yesterday') { const y = addDays(nyTodayDate, -1); return loadData(y, y); }
+      if (preset === '7d') return loadData(addDays(nyTodayDate, -6), nyTodayDate);
+      if (preset === 'month') return loadData(nyTodayDate.slice(0, 8) + '01', nyTodayDate);
+    }
+    function onRangePickerChange() {
+      const s = document.getElementById('startPicker').value;
+      const e = document.getElementById('endPicker').value;
+      if (s && e) loadData(s, e);
+      else if (s) loadData(s, s);
+      else if (e) loadData(e, e);
+    }
+    function getStoredAdsKey(s, e) { return 'manual_ads_' + s + (e && e !== s ? '_' + e : ''); }
+    function onManualAdsChange() {
+      if (!currentData) return;
+      const v = parseFloat(document.getElementById('manualAdsInput').value) || 0;
+      try { localStorage.setItem(getStoredAdsKey(currentData.startDate, currentData.endDate), String(v)); } catch (e) {}
+      render();
+    }
 
     function render() {
       const d = currentData; if (!d) return;
-      const dayLabel = d.isToday ? 'Hoy' : d.selectedDate, yestDate = addDays(d.todayDate, -1);
-      const dp = document.getElementById('datePicker'); dp.max = d.todayDate; dp.value = d.selectedDate;
-      document.getElementById('btnToday').className = 'date-btn' + (d.selectedDate === d.todayDate ? ' active' : '');
-      document.getElementById('btnYest').className = 'date-btn' + (d.selectedDate === yestDate ? ' active' : '');
-      document.getElementById('btnNext').disabled = (d.selectedDate >= d.todayDate);
+      const startDate = d.startDate || d.selectedDate;
+      const endDate = d.endDate || d.selectedDate;
+      const isRange = Boolean(d.isRange && startDate !== endDate);
+      const dayLabel = d.isToday ? 'Hoy' : (isRange ? `${startDate.slice(5)} → ${endDate.slice(5)}` : startDate);
+      const yestDate = addDays(d.todayDate, -1);
+      const sevenStart = addDays(d.todayDate, -6);
+      const monthStart = d.todayDate.slice(0, 8) + '01';
+
+      const sp = document.getElementById('startPicker');
+      const ep = document.getElementById('endPicker');
+      sp.max = d.todayDate; ep.max = d.todayDate;
+      sp.value = startDate; ep.value = endDate;
+
+      document.getElementById('btnToday').className = 'date-btn' + (!isRange && startDate === d.todayDate ? ' active' : '');
+      document.getElementById('btnYest').className = 'date-btn' + (!isRange && startDate === yestDate ? ' active' : '');
+      document.getElementById('btn7d').className = 'date-btn' + (startDate === sevenStart && endDate === d.todayDate ? ' active' : '');
+      document.getElementById('btnMonth').className = 'date-btn' + (startDate === monthStart && endDate === d.todayDate ? ' active' : '');
+
+      const shortLbl = isRange ? 'Período' : dayLabel;
       document.getElementById('heroLabel').textContent = `Profit ${dayLabel} (USD)`;
-      document.getElementById('lblSales').textContent = `Ventas ${dayLabel}`;
-      document.getElementById('lblOrders').textContent = `Pedidos ${dayLabel}`;
-      document.getElementById('lblCogs').textContent = `COGS ${dayLabel}`;
-      document.getElementById('lblAdsInput').textContent = `Gasto Ads ${dayLabel} (USD)`;
+      document.getElementById('lblSales').textContent = `Ventas ${shortLbl}`;
+      document.getElementById('lblOrders').textContent = `Pedidos ${shortLbl}`;
+      document.getElementById('lblCogs').textContent = `COGS ${shortLbl}`;
+      document.getElementById('lblAdsInput').textContent = `Gasto Ads ${shortLbl} (USD)`;
       document.getElementById('prodTitle').textContent = `Por Producto (${dayLabel})`;
+
       const metaConnected = d.metaConnected;
       document.getElementById('manualAdsCard').style.display = metaConnected ? 'none' : 'block';
       const manualAds = metaConnected ? 0 : (parseFloat(document.getElementById('manualAdsInput').value) || 0);
@@ -485,7 +529,11 @@
       const fees = sales * d.feeRate, cashback = adSpend * d.cashbackRate;
       const profit = sales + cashback - (cogs + adSpend + fees);
       const margin = sales > 0 ? (profit / sales) * 100 : 0, roas = adSpend > 0 ? (sales / adSpend) : 0;
-      document.getElementById('subDate').textContent = d.isToday ? `${d.selectedDate} · ${d.nyTime} NY (en vivo)` : `${d.selectedDate} · Histórico (hora NY)`;
+
+      document.getElementById('subDate').textContent = d.isToday
+        ? `${startDate} · ${d.nyTime} NY (en vivo)`
+        : (isRange ? `Período ${startDate} a ${endDate} (NY)` : `${startDate} · Histórico (hora NY)`);
+
       const warnBox = document.getElementById('warningBox');
       if (d.warnings && d.warnings.length > 0) { warnBox.style.display = 'block'; warnBox.textContent = 'Aviso: ' + d.warnings.join(' · '); } else { warnBox.style.display = 'none'; }
       const heroCard = document.getElementById('heroCard'); heroCard.className = 'card hero ' + (profit >= 0 ? 'pos' : 'neg');
@@ -510,9 +558,12 @@
           return `<div class="row-item"><div><div class="row-name">${p.name}</div><div class="row-meta">${p.orders} pedidos · Ventas ${fmtUsd(p.sales, false)} · COGS ${fmtUsd(p.cogs, false)}</div></div><div class="${pProfit >= 0 ? 'pos-txt' : 'neg-txt'}">${fmtUsd(pProfit, true)}</div></div>`;
         }).join('');
       }
-      const mOrders = d.monthClosed.orders + orders, mSales = d.monthClosed.sales + sales, mProfit = d.monthClosed.profit + profit;
+      const addLive = !isRange;
+      const mOrders = d.monthClosed.orders + (addLive ? orders : 0);
+      const mSales = d.monthClosed.sales + (addLive ? sales : 0);
+      const mProfit = d.monthClosed.profit + (addLive ? profit : 0);
       const mMargin = mSales > 0 ? (mProfit / mSales) * 100 : 0;
-      const activeDays = d.monthClosed.daysCount + (orders > 0 || adSpend > 0 ? 1 : 0);
+      const activeDays = d.monthClosed.daysCount + (addLive && (orders > 0 || adSpend > 0) ? 1 : 0);
       const projProfit = activeDays > 0 ? (mProfit / activeDays) * d.monthClosed.daysInMonth : 0;
       document.getElementById('monthTitle').textContent = `Mes ${d.monthClosed.label}`;
       document.getElementById('mOrders').textContent = mOrders.toLocaleString('en-US');
@@ -524,11 +575,12 @@
       document.getElementById('sheetLink').href = d.sheetUrl;
     }
 
-    async function loadData(targetDate) {
+    async function loadData(startDate, endDate) {
       const btn = document.getElementById('btnRefresh'); btn.disabled = true; btn.textContent = 'Cargando...';
       try {
         let url = `${API_URL}?api=1&key=${encodeURIComponent(dashboardKey)}`;
-        if (targetDate) url += `&date=${encodeURIComponent(targetDate)}`;
+        if (startDate) url += `&start=${encodeURIComponent(startDate)}`;
+        if (endDate) url += `&end=${encodeURIComponent(endDate)}`;
         const res = await fetch(url);
         const json = await res.json();
         if (!json.ok) {
@@ -541,8 +593,17 @@
           throw new Error(json.error || 'Error API');
         }
         const data = json.data;
-        currentData = data; selectedDate = data.selectedDate; nyTodayDate = data.todayDate; savedTests = data.testProducts || [];
-        if (!data.metaConnected) { try { const s = localStorage.getItem(getStoredAdsKey(data.selectedDate)); document.getElementById('manualAdsInput').value = s !== null ? s : ''; } catch (e) {} }
+        currentData = data;
+        selectedStart = data.startDate || data.selectedDate;
+        selectedEnd = data.endDate || data.selectedDate;
+        nyTodayDate = data.todayDate;
+        savedTests = data.testProducts || [];
+        if (!data.metaConnected) {
+          try {
+            const s = localStorage.getItem(getStoredAdsKey(selectedStart, selectedEnd));
+            document.getElementById('manualAdsInput').value = s !== null ? s : '';
+          } catch (e) {}
+        }
         document.getElementById('loadingBox').style.display = 'none';
         document.getElementById('content').style.display = 'block';
         render();
