@@ -95,6 +95,24 @@
     .blue-txt { color: var(--blue); font-weight: 700; }
 
     .status-bar { text-align: center; font-size: 11px; color: var(--muted); margin-top: 6px; }
+    .milestone-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.14) 0%, rgba(16, 185, 129, 0.10) 100%);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      width: 100%;
+    }
+    .milestone-left { display: flex; align-items: center; gap: 8px; }
+    .milestone-icon { font-size: 18px; }
+    .milestone-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.7px; color: #fde68a; font-weight: 700; }
+    .milestone-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .milestone-val { font-size: 22px; font-weight: 800; color: #fbbf24; letter-spacing: -0.5px; }
+    .gold-txt { color: #fbbf24; font-weight: 700; }
+    .rec-date { font-size: 10px; color: var(--muted); display: block; text-align: right; font-weight: 500; }
     .warning-box { background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a; border-radius: 12px; padding: 10px; font-size: 12px; margin-bottom: 11px; display: none; overflow-wrap: anywhere; word-break: break-word; }
     .loading { text-align: center; padding: 28px 10px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; word-break: break-word; }
     .sheet-link { display: block; text-align: center; color: var(--blue); text-decoration: none; font-size: 13px; font-weight: 600; margin-top: 12px; }
@@ -162,6 +180,16 @@
 
     <div id="mainApp" style="display:none;">
       <div id="viewDashboard">
+        <div class="milestone-bar" id="milestoneBar">
+          <div class="milestone-left">
+            <span class="milestone-icon">🏆</span>
+            <div>
+              <div class="milestone-lbl">Pedidos Históricos</div>
+              <div class="milestone-sub">Total acumulado de la tienda</div>
+            </div>
+          </div>
+          <div class="milestone-val" id="topTotalOrders">--</div>
+        </div>
         <div class="header">
           <div class="title-wrap"><h1>Finanzas En Vivo</h1><div class="subtitle" id="subDate">Cargando hora NY...</div></div>
           <button class="btn-refresh" id="btnRefresh" onclick="loadData(selectedStart, selectedEnd)">↻ Actualizar</button>
@@ -215,6 +243,33 @@
             <div class="row-item"><span class="row-name">Profit del Mes</span><b id="mProfit" class="pos-txt">$0.00</b></div>
             <div class="row-item"><span class="row-name">Margen del Mes</span><b id="mMargin">0.0%</b></div>
             <div class="row-item"><span class="row-name">Proyección Profit Mes</span><b id="mProjProfit">$0.00</b></div>
+          </div>
+          <div class="card">
+            <div class="section-title">🏆 Récords de la Tienda</div>
+            <div class="row-item">
+              <span class="row-name">Pedidos Totales Históricos</span>
+              <b id="recTotalOrders" class="gold-txt">0</b>
+            </div>
+            <div class="row-item">
+              <span class="row-name">Más Pedidos en 1 Día</span>
+              <div><b id="recBestOrders">--</b><span class="rec-date" id="recBestOrdersDate"></span></div>
+            </div>
+            <div class="row-item">
+              <span class="row-name">Mejor Día de Revenue</span>
+              <div><b id="recBestSales" class="blue-txt">--</b><span class="rec-date" id="recBestSalesDate"></span></div>
+            </div>
+            <div class="row-item">
+              <span class="row-name">Mejor Día de Profit</span>
+              <div><b id="recBestProfit" class="pos-txt">--</b><span class="rec-date" id="recBestProfitDate"></span></div>
+            </div>
+            <div class="row-item">
+              <span class="row-name">Revenue Acumulado (Sheets)</span>
+              <b id="recTotalSales">$0.00</b>
+            </div>
+            <div class="row-item">
+              <span class="row-name">Profit Acumulado (Sheets)</span>
+              <b id="recTotalProfit" class="pos-txt">$0.00</b>
+            </div>
           </div>
           <div class="status-bar" id="statusBar">Actualizado --</div>
           <a class="sheet-link" id="sheetLink" href="#" target="_blank">Abrir Google Sheet completo ↗</a>
@@ -574,6 +629,23 @@
       const mProfitEl = document.getElementById('mProfit'); mProfitEl.textContent = fmtUsd(mProfit, true); mProfitEl.className = mProfit >= 0 ? 'pos-txt' : 'neg-txt';
       document.getElementById('mMargin').textContent = mMargin.toFixed(1) + '%';
       document.getElementById('mProjProfit').textContent = fmtUsd(projProfit, true);
+
+      // Marcador superior y Récords de la Tienda
+      const rec = d.records || {};
+      const totalHistOrders = Number(rec.totalOrders || 0);
+      document.getElementById('topTotalOrders').textContent = totalHistOrders.toLocaleString('en-US');
+      document.getElementById('recTotalOrders').textContent = totalHistOrders.toLocaleString('en-US');
+      document.getElementById('recBestOrders').textContent = (rec.bestOrders && rec.bestOrders.value > 0) ? `${rec.bestOrders.value.toLocaleString('en-US')} pedidos` : 'Sin datos aún';
+      document.getElementById('recBestOrdersDate').textContent = (rec.bestOrders && rec.bestOrders.date) ? rec.bestOrders.date : '';
+      document.getElementById('recBestSales').textContent = (rec.bestSales && rec.bestSales.value > 0) ? fmtUsd(rec.bestSales.value, false) : 'Sin datos aún';
+      document.getElementById('recBestSalesDate').textContent = (rec.bestSales && rec.bestSales.date) ? rec.bestSales.date : '';
+      document.getElementById('recBestProfit').textContent = (rec.bestProfit && rec.bestProfit.value > 0) ? fmtUsd(rec.bestProfit.value, true) : 'Sin datos aún';
+      document.getElementById('recBestProfitDate').textContent = (rec.bestProfit && rec.bestProfit.date) ? rec.bestProfit.date : '';
+      document.getElementById('recTotalSales').textContent = fmtUsd(rec.totalSales || 0, false);
+      const recProEl = document.getElementById('recTotalProfit');
+      recProEl.textContent = fmtUsd(rec.totalProfit || 0, true);
+      recProEl.className = Number(rec.totalProfit || 0) >= 0 ? 'pos-txt' : 'neg-txt';
+
       document.getElementById('statusBar').textContent = `Última actualización: ${d.nyTime} hora NY`;
       document.getElementById('sheetLink').href = d.sheetUrl;
     }
