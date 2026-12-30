@@ -326,11 +326,11 @@
               <div><b id="recBestProfit" class="pos-txt">--</b><span class="rec-date" id="recBestProfitDate"></span></div>
             </div>
             <div class="row-item">
-              <span class="row-name">Revenue Acumulado (Sheets)</span>
+              <span class="row-name">Revenue Acumulado</span>
               <b id="recTotalSales">$0.00</b>
             </div>
             <div class="row-item">
-              <span class="row-name">Profit Acumulado (Sheets)</span>
+              <span class="row-name">Profit Acumulado (Histórico)</span>
               <b id="recTotalProfit" class="pos-txt">$0.00</b>
             </div>
           </div>
@@ -657,9 +657,10 @@
       document.getElementById('prodTitle').textContent = `Por Producto (${dayLabel})`;
 
       const metaConnected = d.metaConnected;
-      document.getElementById('manualAdsCard').style.display = metaConnected ? 'none' : 'block';
-      const manualAds = metaConnected ? 0 : (parseFloat(document.getElementById('manualAdsInput').value) || 0);
-      const adSpend = metaConnected ? d.today.adSpend : manualAds;
+      const hasAutoAds = Boolean(metaConnected || d.hasHistoricalAds);
+      document.getElementById('manualAdsCard').style.display = hasAutoAds ? 'none' : 'block';
+      const manualAds = hasAutoAds ? 0 : (parseFloat(document.getElementById('manualAdsInput').value) || 0);
+      const adSpend = hasAutoAds ? d.today.adSpend : manualAds;
       const sales = d.today.sales, cogs = d.today.cogs, orders = d.today.orders;
       const fees = sales * d.feeRate, cashback = adSpend * d.cashbackRate;
       const profit = sales + cashback - (cogs + adSpend + fees);
@@ -780,7 +781,7 @@
         selectedMonth = (data.monthClosed && data.monthClosed.yearMonth) || (data.todayDate || '').slice(0, 7);
         nyTodayDate = data.todayDate;
         savedTests = data.testProducts || [];
-        if (!data.metaConnected) {
+        if (!data.metaConnected && !data.hasHistoricalAds) {
           try {
             const s = localStorage.getItem(getStoredAdsKey(selectedStart, selectedEnd));
             document.getElementById('manualAdsInput').value = s !== null ? s : '';
