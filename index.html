@@ -405,12 +405,21 @@
     .btn-ghost { background: var(--bg); color: var(--text-2); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
     .btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); border-radius: 8px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
     .test-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
-    .test-card-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
-    .mini-stat { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 7px 6px; text-align: center; }
-    .mini-stat small { display: block; font-size: 9px; color: var(--muted); text-transform: uppercase; }
-    .mini-stat b { font-size: 13px; margin-top: 2px; display: block; color: var(--text); }
-    .test-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: none; }
-    .test-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+    .test-card-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .mini-stat { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 6px; text-align: center; }
+    .mini-stat small { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .mini-stat b { font-size: 16px; margin-top: 3px; display: block; color: var(--text); }
+    .prod-chevron { color: var(--muted); font-size: 18px; font-weight: 700; line-height: 1; }
+    .country-pills { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .country-pill {
+      flex: 1; min-width: 90px;
+      background: var(--surface); color: var(--muted);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 10px; font-size: 13px; font-weight: 700;
+      cursor: pointer; text-align: center; box-shadow: var(--shadow);
+    }
+    .country-pill.active { background: var(--text); color: #ffffff; border-color: var(--text); }
+    .test-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
     .lock-screen { display: none; min-height: 85vh; align-items: center; justify-content: center; }
     .lock-card { width: 100%; max-width: 350px; text-align: center; padding: 24px 18px; }
@@ -719,11 +728,23 @@
       <div id="viewTests" style="display:none;">
         <div class="tw-header">
           <div class="tw-title-wrap">
-            <div class="tw-title-text"><h1>Mis Productos</h1><div class="tw-sub">Toca uno para ver breakeven, ROAS y costos</div></div>
+            <div class="tw-title-text"><h1>Mis Productos</h1><div class="tw-sub">Toca un producto para ver su ficha completa</div></div>
           </div>
           <button class="btn-refresh" style="background:var(--text);color:#fff;border-color:var(--text);" onclick="openNewTestForm(null)">+ Nuevo</button>
         </div>
         <div id="savedTestsList"></div>
+      </div>
+
+      <div id="viewProductDetail" style="display:none;">
+        <div class="tw-header">
+          <div class="tw-title-wrap">
+            <button class="btn-refresh" style="padding:6px 10px;" onclick="switchView('tests')">← Volver</button>
+            <div class="tw-title-text"><h1 id="prodDetailTitle">Producto</h1></div>
+          </div>
+          <button class="btn-refresh" id="btnAddCountry" onclick="openAddCountryForm()">+ País</button>
+        </div>
+        <div id="prodCountryTabs" class="country-pills"></div>
+        <div id="prodDetailBody"></div>
       </div>
 
       <div id="viewNewTest" style="display:none;">
@@ -1005,9 +1026,10 @@
     function switchView(name) {
       document.getElementById('viewDashboard').style.display = name === 'dash' ? 'block' : 'none';
       document.getElementById('viewTests').style.display = name === 'tests' ? 'block' : 'none';
+      document.getElementById('viewProductDetail').style.display = name === 'detail' ? 'block' : 'none';
       document.getElementById('viewNewTest').style.display = name === 'new' ? 'block' : 'none';
       document.getElementById('navDash').className = 'nav-btn' + (name === 'dash' ? ' active' : '');
-      document.getElementById('navTests').className = 'nav-btn' + (name === 'tests' || name === 'new' ? ' active' : '');
+      document.getElementById('navTests').className = 'nav-btn' + (name === 'tests' || name === 'detail' || name === 'new' ? ' active' : '');
       if (name === 'tests') renderSavedTests();
       window.scrollTo(0, 0);
     }
@@ -1096,7 +1118,7 @@
     }
 
     async function removeTestProduct(id) {
-      if (!confirm('¿Eliminar este producto de testeo?')) return;
+      if (!confirm('¿Eliminar este registro de producto?')) return;
       try {
         const res = await fetch(API_URL, {
           method: 'POST',
@@ -1106,55 +1128,153 @@
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || 'Error eliminando');
         savedTests = json.testProducts || [];
-        renderSavedTests();
+        switchView('tests');
       } catch (err) {
         alert('Error: ' + (err && err.message ? err.message : err));
       }
     }
 
-    function toggleTestDetail(id) { const el = document.getElementById('td_' + id); if (el) el.style.display = el.style.display === 'block' ? 'none' : 'block'; }
+    let activeProductGroupName = null;
+    let activeProductCountry = null;
+
+    function parseProductCountry(rawName) {
+      const m = String(rawName || '').trim().match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+      if (m && m[1].trim()) {
+        return { baseName: m[1].trim(), country: m[2].trim().toUpperCase() };
+      }
+      return { baseName: String(rawName || '').trim() || 'Producto', country: 'GENERAL' };
+    }
+
+    function formatCountryLabel(code) {
+      if (code === 'MX') return '🇲🇽 México';
+      if (code === 'US' || code === 'USA') return '🇺🇸 Estados Unidos';
+      if (code === 'CL') return '🇨🇱 Chile';
+      if (code === 'CO') return '🇨🇴 Colombia';
+      if (code === 'ES') return '🇪🇸 España';
+      if (code === 'GENERAL') return '🌐 General';
+      return code;
+    }
+
+    function groupSavedProducts() {
+      const map = {};
+      const order = [];
+      (savedTests || []).forEach((p) => {
+        const parsed = parseProductCountry(p.name);
+        const key = parsed.baseName.toLowerCase();
+        if (!map[key]) {
+          map[key] = { baseName: parsed.baseName, variants: [] };
+          order.push(key);
+        }
+        map[key].variants.push({ country: parsed.country, item: p });
+      });
+      // Ordenar variantes dentro de cada producto (MX primero, luego US, luego el resto)
+      const prio = { MX: 1, US: 2, USA: 2, GENERAL: 3 };
+      return order.map((k) => {
+        map[k].variants.sort((a, b) => (prio[a.country] || 9) - (prio[b.country] || 9));
+        return map[k];
+      });
+    }
 
     function renderSavedTests() {
       const box = document.getElementById('savedTestsList');
-      if (!savedTests || savedTests.length === 0) {
-        box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);padding:26px 14px;">Aún no tienes productos cargados aquí.<br/><br/>Toca <b>+ Nuevo</b> arriba a la derecha para agregar un producto y ver su Breakeven, ROAS y costos.</div>';
+      const groups = groupSavedProducts();
+      if (!groups || groups.length === 0) {
+        box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);padding:26px 14px;">Aún no tienes productos cargados aquí.<br/><br/>Toca <b>+ Nuevo</b> arriba a la derecha para agregar un producto.</div>';
         return;
       }
-      box.innerHTML = savedTests.map(p => {
-        const k = computeKpis(p);
-        const cls = (k.cppBe <= 0 || k.cppObj <= 0) ? 'bad' : (k.roasBe <= 2.1 ? 'ok' : (k.roasBe <= 2.6 ? 'warn' : 'bad'));
-        const lbl = cls === 'ok' ? 'Muy testeable' : (cls === 'warn' ? 'Ajustado' : 'Exigente');
-        return `<div class="card">
-          <div class="test-card-head" onclick="toggleTestDetail('${p.id}')">
-            <div><div class="row-name" style="font-size:15px;">${p.name}</div><div class="row-meta">Precio/AOV ${fmtUsd(p.aov, false)} · Costo ${fmtUsd(p.cogs, false)} · Margen ${p.targetMarginPct}%</div></div>
-            <span class="badge ${cls}">${lbl}</span>
+      box.innerHTML = groups.map((g) => {
+        const primary = g.variants[0].item;
+        const k = computeKpis(primary);
+        const safeName = g.baseName.replace(/'/g, "\\'");
+        return `<div class="card" style="cursor:pointer;" onclick="openProductDetail('${safeName}')">
+          <div class="test-card-head">
+            <div class="row-name" style="font-size:16px;color:var(--text);">${g.baseName}</div>
+            <span class="prod-chevron">›</span>
           </div>
-          <div class="test-card-stats" onclick="toggleTestDetail('${p.id}')">
+          <div class="test-card-stats">
             <div class="mini-stat"><small>CPP Breakeven</small><b>${fmtUsd(k.cppBe, false)}</b></div>
             <div class="mini-stat"><small>ROAS Breakeven</small><b class="blue-txt">${k.roasBe.toFixed(2)}x</b></div>
-            <div class="mini-stat"><small>Profit / Ped</small><b class="pos-txt">+${fmtUsd(k.profitPerOrder, false)}</b></div>
-          </div>
-          <div class="test-detail" id="td_${p.id}">
-            <div class="grid-3" style="margin-bottom:8px;">
-              <div class="mini-stat"><small>Precio / AOV</small><b>${fmtUsd(p.aov, false)}</b></div>
-              <div class="mini-stat"><small>Costo COGS</small><b>${fmtUsd(p.cogs, false)}</b></div>
-              <div class="mini-stat"><small>Fee / Fijo</small><b>${p.feePct}% / $${p.fixed}</b></div>
-            </div>
-            <table class="kpi-table"><thead><tr><th>Métrica</th><th>Breakeven</th><th>Objetivo (${p.targetMarginPct}%)</th></tr></thead><tbody>
-              <tr><td><b>CPP</b></td><td><b>${fmtUsd(k.cppBe, false)}</b></td><td class="pos-txt">${fmtUsd(k.cppObj, false)}</td></tr>
-              <tr><td>CPIC</td><td>${fmtUsd(k.cpicBe, false)}</td><td>${fmtUsd(k.cpicObj, false)}</td></tr>
-              <tr><td>CPATC</td><td>${fmtUsd(k.cpatcBe, false)}</td><td>${fmtUsd(k.cpatcObj, false)}</td></tr>
-              <tr><td>CPVC</td><td>${fmtUsd(k.cpvcBe, false)}</td><td>${fmtUsd(k.cpvcObj, false)}</td></tr>
-              <tr><td><b>ROAS</b></td><td><b>${k.roasBe.toFixed(2)}x</b></td><td class="blue-txt">${k.roasObj.toFixed(2)}x</td></tr>
-              <tr><td>CPP c/ CB ${p.cashbackPct}%</td><td class="blue-txt">${fmtUsd(k.cppBeCb, false)}</td><td class="pos-txt">+${fmtUsd(k.profitPerOrder, false)}/ped</td></tr>
-            </tbody></table>
-            <div class="test-actions">
-              <button class="btn-ghost" onclick='openNewTestForm(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Editar</button>
-              <button class="btn-danger" onclick="removeTestProduct('${p.id}')">Eliminar</button>
-            </div>
           </div>
         </div>`;
       }).join('');
+    }
+
+    function openProductDetail(baseName, preferredCountry) {
+      activeProductGroupName = baseName;
+      const groups = groupSavedProducts();
+      const group = groups.find((g) => g.baseName.toLowerCase() === String(baseName || '').toLowerCase());
+      if (!group) { switchView('tests'); return; }
+      activeProductCountry = preferredCountry && group.variants.some((v) => v.country === preferredCountry)
+        ? preferredCountry
+        : group.variants[0].country;
+      renderProductDetail();
+      switchView('detail');
+    }
+
+    function selectProductCountry(code) {
+      activeProductCountry = code;
+      renderProductDetail();
+    }
+
+    function openAddCountryForm() {
+      const base = activeProductGroupName || '';
+      openNewTestForm(null);
+      if (base) {
+        document.getElementById('tName').value = base + ' (US)';
+      }
+    }
+
+    function renderProductDetail() {
+      const groups = groupSavedProducts();
+      const group = groups.find((g) => g.baseName.toLowerCase() === String(activeProductGroupName || '').toLowerCase());
+      if (!group) { switchView('tests'); return; }
+
+      document.getElementById('prodDetailTitle').textContent = group.baseName;
+
+      const tabsEl = document.getElementById('prodCountryTabs');
+      if (group.variants.length > 1 || group.variants[0].country !== 'GENERAL') {
+        tabsEl.style.display = 'flex';
+        tabsEl.innerHTML = group.variants.map((v) => {
+          const isAct = v.country === activeProductCountry;
+          return `<button type="button" class="country-pill${isAct ? ' active' : ''}" onclick="selectProductCountry('${v.country}')">${formatCountryLabel(v.country)}</button>`;
+        }).join('');
+      } else {
+        tabsEl.style.display = 'none';
+      }
+
+      const activeVar = group.variants.find((v) => v.country === activeProductCountry) || group.variants[0];
+      const p = activeVar.item;
+      const k = computeKpis(p);
+      const cls = (k.cppBe <= 0 || k.cppObj <= 0) ? 'bad' : (k.roasBe <= 2.1 ? 'ok' : (k.roasBe <= 2.6 ? 'warn' : 'bad'));
+      const lbl = cls === 'ok' ? 'Muy testeable' : (cls === 'warn' ? 'Ajustado' : 'Exigente');
+
+      document.getElementById('prodDetailBody').innerHTML = `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div class="section-title" style="margin:0;">Datos Base</div>
+            <span class="badge ${cls}">${lbl}</span>
+          </div>
+          <div class="grid-3">
+            <div class="mini-stat"><small>Precio / AOV</small><b style="font-size:14px;">${fmtUsd(p.aov, false)}</b></div>
+            <div class="mini-stat"><small>Costo COGS</small><b style="font-size:14px;">${fmtUsd(p.cogs, false)}</b></div>
+            <div class="mini-stat"><small>Fee / Fijo</small><b style="font-size:14px;">${p.feePct}% / $${p.fixed}</b></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-title">Breakeven y Objetivos (${p.targetMarginPct}%)</div>
+          <table class="kpi-table"><thead><tr><th>Métrica</th><th>Breakeven</th><th>Objetivo</th></tr></thead><tbody>
+            <tr><td><b>CPP</b></td><td><b>${fmtUsd(k.cppBe, false)}</b></td><td class="pos-txt">${fmtUsd(k.cppObj, false)}</td></tr>
+            <tr><td>CPIC</td><td>${fmtUsd(k.cpicBe, false)}</td><td>${fmtUsd(k.cpicObj, false)}</td></tr>
+            <tr><td>CPATC</td><td>${fmtUsd(k.cpatcBe, false)}</td><td>${fmtUsd(k.cpatcObj, false)}</td></tr>
+            <tr><td>CPVC</td><td>${fmtUsd(k.cpvcBe, false)}</td><td>${fmtUsd(k.cpvcObj, false)}</td></tr>
+            <tr><td><b>ROAS</b></td><td><b>${k.roasBe.toFixed(2)}x</b></td><td class="blue-txt">${k.roasObj.toFixed(2)}x</td></tr>
+            <tr><td>CPP c/ CB ${p.cashbackPct}%</td><td class="blue-txt">${fmtUsd(k.cppBeCb, false)}</td><td class="pos-txt">+${fmtUsd(k.profitPerOrder, false)}/ped</td></tr>
+          </tbody></table>
+          <div class="test-actions">
+            <button class="btn-ghost" onclick='openNewTestForm(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Editar</button>
+            <button class="btn-danger" onclick="removeTestProduct('${p.id}')">Eliminar</button>
+          </div>
+        </div>`;
     }
 
     function addDays(dateStr, delta) { const p = dateStr.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + delta)).toISOString().slice(0, 10); }
