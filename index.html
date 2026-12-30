@@ -141,10 +141,9 @@
       padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
       z-index: 50;
     }
-    .bottom-nav-inner { max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; }
-    .nav-btn { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; }
+    .bottom-nav-inner { max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .nav-btn { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 12px; padding: 11px 8px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; }
     .nav-btn.active { background: rgba(56, 189, 248, 0.16); border-color: var(--blue); color: var(--blue); }
-    .nav-btn.cta { background: var(--green); border-color: var(--green); color: #052e16; }
   </style>
 </head>
 <body>
@@ -224,8 +223,8 @@
 
       <div id="viewTests" style="display:none;">
         <div class="header">
-          <div class="title-wrap"><h1>Productos en Testeo</h1><div class="subtitle">Compara tus números antes de lanzar</div></div>
-          <button class="btn-refresh" onclick="openNewTestForm(null)">+ Nuevo</button>
+          <div class="title-wrap"><h1>Mis Productos</h1><div class="subtitle">Toca un producto para ver breakeven, ROAS y costos</div></div>
+          <button class="btn-refresh" style="background:var(--green);color:#052e16;border-color:var(--green);" onclick="openNewTestForm(null)">+ Nuevo</button>
         </div>
         <div id="savedTestsList"></div>
       </div>
@@ -272,8 +271,7 @@
   <div id="bottomNav" class="bottom-nav" style="display:none;">
     <div class="bottom-nav-inner">
       <button class="nav-btn active" id="navDash" onclick="switchView('dash')">📊 Hoy</button>
-      <button class="nav-btn" id="navTests" onclick="switchView('tests')">🧪 Testeo</button>
-      <button class="nav-btn cta" id="navNew" onclick="openNewTestForm(null)">+ Nuevo Producto</button>
+      <button class="nav-btn" id="navTests" onclick="switchView('tests')">📦 Productos</button>
     </div>
   </div>
 
@@ -325,7 +323,7 @@
       document.getElementById('viewTests').style.display = name === 'tests' ? 'block' : 'none';
       document.getElementById('viewNewTest').style.display = name === 'new' ? 'block' : 'none';
       document.getElementById('navDash').className = 'nav-btn' + (name === 'dash' ? ' active' : '');
-      document.getElementById('navTests').className = 'nav-btn' + (name === 'tests' ? ' active' : '');
+      document.getElementById('navTests').className = 'nav-btn' + (name === 'tests' || name === 'new' ? ' active' : '');
       if (name === 'tests') renderSavedTests();
       window.scrollTo(0, 0);
     }
@@ -435,7 +433,7 @@
     function renderSavedTests() {
       const box = document.getElementById('savedTestsList');
       if (!savedTests || savedTests.length === 0) {
-        box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);padding:26px 14px;">Aún no tienes productos guardados.<br/><br/>Toca <b>+ Nuevo Producto</b> abajo para evaluar uno y guardarlo aquí.</div>';
+        box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);padding:26px 14px;">Aún no tienes productos cargados aquí.<br/><br/>Toca <b>+ Nuevo</b> arriba a la derecha para agregar un producto y ver su Breakeven, ROAS y costos.</div>';
         return;
       }
       box.innerHTML = savedTests.map(p => {
@@ -444,21 +442,26 @@
         const lbl = cls === 'ok' ? 'Muy testeable' : (cls === 'warn' ? 'Ajustado' : 'Exigente');
         return `<div class="card">
           <div class="test-card-head" onclick="toggleTestDetail('${p.id}')">
-            <div><div class="row-name" style="font-size:15px;">${p.name}</div><div class="row-meta">AOV ${fmtUsd(p.aov, false)} · COGS ${fmtUsd(p.cogs, false)} · Obj ${p.targetMarginPct}%</div></div>
+            <div><div class="row-name" style="font-size:15px;">${p.name}</div><div class="row-meta">Precio/AOV ${fmtUsd(p.aov, false)} · Costo ${fmtUsd(p.cogs, false)} · Margen ${p.targetMarginPct}%</div></div>
             <span class="badge ${cls}">${lbl}</span>
           </div>
           <div class="test-card-stats" onclick="toggleTestDetail('${p.id}')">
-            <div class="mini-stat"><small>CPP BE</small><b>${fmtUsd(k.cppBe, false)}</b></div>
-            <div class="mini-stat"><small>CPP Obj</small><b class="pos-txt">${fmtUsd(k.cppObj, false)}</b></div>
-            <div class="mini-stat"><small>ROAS BE</small><b class="blue-txt">${k.roasBe.toFixed(2)}x</b></div>
+            <div class="mini-stat"><small>CPP Breakeven</small><b>${fmtUsd(k.cppBe, false)}</b></div>
+            <div class="mini-stat"><small>ROAS Breakeven</small><b class="blue-txt">${k.roasBe.toFixed(2)}x</b></div>
+            <div class="mini-stat"><small>Profit / Ped</small><b class="pos-txt">+${fmtUsd(k.profitPerOrder, false)}</b></div>
           </div>
           <div class="test-detail" id="td_${p.id}">
-            <table class="kpi-table"><thead><tr><th>Métrica</th><th>Breakeven</th><th>Objetivo</th></tr></thead><tbody>
-              <tr><td>CPP</td><td><b>${fmtUsd(k.cppBe, false)}</b></td><td class="pos-txt">${fmtUsd(k.cppObj, false)}</td></tr>
+            <div class="grid-3" style="margin-bottom:8px;">
+              <div class="mini-stat"><small>Precio / AOV</small><b>${fmtUsd(p.aov, false)}</b></div>
+              <div class="mini-stat"><small>Costo COGS</small><b>${fmtUsd(p.cogs, false)}</b></div>
+              <div class="mini-stat"><small>Fee / Fijo</small><b>${p.feePct}% / $${p.fixed}</b></div>
+            </div>
+            <table class="kpi-table"><thead><tr><th>Métrica</th><th>Breakeven</th><th>Objetivo (${p.targetMarginPct}%)</th></tr></thead><tbody>
+              <tr><td><b>CPP</b></td><td><b>${fmtUsd(k.cppBe, false)}</b></td><td class="pos-txt">${fmtUsd(k.cppObj, false)}</td></tr>
               <tr><td>CPIC</td><td>${fmtUsd(k.cpicBe, false)}</td><td>${fmtUsd(k.cpicObj, false)}</td></tr>
               <tr><td>CPATC</td><td>${fmtUsd(k.cpatcBe, false)}</td><td>${fmtUsd(k.cpatcObj, false)}</td></tr>
               <tr><td>CPVC</td><td>${fmtUsd(k.cpvcBe, false)}</td><td>${fmtUsd(k.cpvcObj, false)}</td></tr>
-              <tr><td>ROAS</td><td><b>${k.roasBe.toFixed(2)}x</b></td><td class="blue-txt">${k.roasObj.toFixed(2)}x</td></tr>
+              <tr><td><b>ROAS</b></td><td><b>${k.roasBe.toFixed(2)}x</b></td><td class="blue-txt">${k.roasObj.toFixed(2)}x</td></tr>
               <tr><td>CPP c/ CB ${p.cashbackPct}%</td><td class="blue-txt">${fmtUsd(k.cppBeCb, false)}</td><td class="pos-txt">+${fmtUsd(k.profitPerOrder, false)}/ped</td></tr>
             </tbody></table>
             <div class="test-actions">
