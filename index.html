@@ -50,14 +50,138 @@
     .btn-refresh:disabled { opacity: 0.6; }
 
     .date-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; width: 100%; }
-    .date-range-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; margin-bottom: 12px; width: 100%; }
-    .range-sep { color: var(--muted); font-size: 12px; font-weight: 700; }
-    .date-field { min-width: 0; }
-    .date-field small { display: block; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 3px; text-align: center; }
     .date-btn { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; width: 100%; }
     .date-btn.active { background: rgba(56, 189, 248, 0.16); border-color: var(--blue); color: var(--blue); }
     .date-btn:disabled { opacity: 0.35; cursor: default; }
-    .date-input { display: block; width: 100%; max-width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 7px 6px; font-size: 12px; font-weight: 600; font-family: inherit; color-scheme: dark; text-align: center; -webkit-appearance: none; }
+    .cal-trigger {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+    .cal-trigger-caret { color: var(--muted); font-size: 12px; }
+    .rp-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .rp-overlay.open { display: flex; }
+    .rp-modal {
+      width: 100%;
+      max-width: 360px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .rp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .rp-title { font-size: 15px; font-weight: 700; text-transform: capitalize; }
+    .rp-nav {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      width: 34px;
+      height: 32px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .rp-nav:disabled { opacity: 0.3; cursor: default; }
+    .rp-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .rp-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      row-gap: 4px;
+    }
+    .rp-day {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .rp-day.empty { cursor: default; }
+    .rp-day.disabled { opacity: 0.25; cursor: default; }
+    .rp-day.today-ring { box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55); border-radius: 9px; }
+    .rp-day.in-range { background: rgba(56, 189, 248, 0.20); color: #e0f2fe; border-radius: 0; }
+    .rp-day.start { background: var(--blue); color: #06131f; font-weight: 800; border-radius: 10px 0 0 10px; }
+    .rp-day.end { background: var(--blue); color: #06131f; font-weight: 800; border-radius: 0 10px 10px 0; }
+    .rp-day.single { background: var(--blue); color: #06131f; font-weight: 800; border-radius: 10px; }
+    .rp-hint {
+      margin-top: 12px;
+      padding: 8px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .rp-hint b { color: var(--text); }
+    .rp-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .rp-btn-cancel {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .rp-btn-apply {
+      background: var(--green);
+      color: #052e16;
+      border: none;
+      border-radius: 11px;
+      padding: 11px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
 
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 15px; margin-bottom: 11px; width: 100%; }
     .hero { text-align: center; padding: 20px 14px; }
@@ -254,17 +378,10 @@
           <button class="date-btn" id="btn7d" onclick="selectPreset('7d')">7 días</button>
           <button class="date-btn" id="btnMonth" onclick="selectPreset('month')">Este Mes</button>
         </div>
-        <div class="date-range-row">
-          <div class="date-field">
-            <small>Desde</small>
-            <input class="date-input" id="startPicker" type="date" onchange="onRangePickerChange()" />
-          </div>
-          <span class="range-sep">→</span>
-          <div class="date-field">
-            <small>Hasta</small>
-            <input class="date-input" id="endPicker" type="date" onchange="onRangePickerChange()" />
-          </div>
-        </div>
+        <button class="cal-trigger" id="rangeTriggerBtn" onclick="openRangeModal()">
+          <span>📅 <b id="rangeTriggerLabel">Seleccionar fecha...</b></span>
+          <span class="cal-trigger-caret">▾</span>
+        </button>
         <div id="loadingBox" class="loading">Consultando Shopify y tipo de cambio en vivo...</div>
         <div id="content" style="display:none;">
           <div id="warningBox" class="warning-box"></div>
@@ -382,6 +499,25 @@
           <table class="kpi-table"><thead><tr><th>Métrica</th><th>Breakeven</th><th>Objetivo</th></tr></thead><tbody id="calcTableBody"></tbody></table>
           <button class="btn-primary" id="btnSaveTest" onclick="saveCurrentTestProduct()">Guardar Producto</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="rangeModal" class="rp-overlay" onclick="if(event.target===this) closeRangeModal()">
+    <div class="rp-modal">
+      <div class="rp-head">
+        <button class="rp-nav" onclick="shiftRpMonth(-1)">◀</button>
+        <div class="rp-title" id="rpMonthTitle">Diciembre 2026</div>
+        <button class="rp-nav" id="rpNextBtn" onclick="shiftRpMonth(1)">▶</button>
+      </div>
+      <div class="rp-weekdays">
+        <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+      </div>
+      <div class="rp-grid" id="rpDaysGrid"></div>
+      <div class="rp-hint" id="rpHint">Toca un día o selecciona dos días para un período</div>
+      <div class="rp-actions">
+        <button class="rp-btn-cancel" onclick="closeRangeModal()">Cancelar</button>
+        <button class="rp-btn-apply" onclick="applyRangeModal()">Aplicar</button>
       </div>
     </div>
   </div>
@@ -599,12 +735,102 @@
       if (preset === '7d') return loadData(addDays(nyTodayDate, -6), nyTodayDate);
       if (preset === 'month') return loadData(nyTodayDate.slice(0, 8) + '01', nyTodayDate);
     }
-    function onRangePickerChange() {
-      const s = document.getElementById('startPicker').value;
-      const e = document.getElementById('endPicker').value;
-      if (s && e) loadData(s, e, selectedMonth);
-      else if (s) loadData(s, s, selectedMonth);
-      else if (e) loadData(e, e, selectedMonth);
+    const MONTH_NAMES_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const MONTH_SHORT_ES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+    let rpYear = 2026, rpMonth = 11, rpStart = null, rpEnd = null, rpAnchor = null, rpStep = 0;
+
+    function fmtShortDate(iso) {
+      if (!iso) return '';
+      const p = iso.split('-').map(Number);
+      return `${p[2]} ${MONTH_SHORT_ES[p[1] - 1]} ${p[0]}`;
+    }
+    function daysBetween(a, b) {
+      const pa = a.split('-').map(Number), pb = b.split('-').map(Number);
+      const da = Date.UTC(pa[0], pa[1] - 1, pa[2]), db = Date.UTC(pb[0], pb[1] - 1, pb[2]);
+      return Math.round(Math.abs(db - da) / 86400000) + 1;
+    }
+    function openRangeModal() {
+      const base = selectedEnd || nyTodayDate || new Date().toISOString().slice(0, 10);
+      const p = base.split('-').map(Number);
+      rpYear = p[0]; rpMonth = p[1] - 1;
+      rpStart = selectedStart || base;
+      rpEnd = selectedEnd || base;
+      rpAnchor = null;
+      rpStep = 0;
+      renderRangeModal();
+      document.getElementById('rangeModal').classList.add('open');
+    }
+    function closeRangeModal() {
+      document.getElementById('rangeModal').classList.remove('open');
+    }
+    function shiftRpMonth(delta) {
+      const dt = new Date(Date.UTC(rpYear, rpMonth + delta, 1));
+      const ny = dt.getUTCFullYear(), nm = dt.getUTCMonth();
+      if (nyTodayDate) {
+        const tp = nyTodayDate.split('-').map(Number);
+        if (ny > tp[0] || (ny === tp[0] && nm > tp[1] - 1)) return;
+      }
+      rpYear = ny; rpMonth = nm;
+      renderRangeModal();
+    }
+    function onRpDayTap(iso) {
+      if (nyTodayDate && iso > nyTodayDate) return;
+      if (rpStep === 0) {
+        rpAnchor = iso;
+        rpStart = iso;
+        rpEnd = iso;
+        rpStep = 1;
+      } else {
+        if (iso < rpAnchor) { rpStart = iso; rpEnd = rpAnchor; }
+        else { rpStart = rpAnchor; rpEnd = iso; }
+        rpStep = 0;
+      }
+      renderRangeModal();
+    }
+    function renderRangeModal() {
+      document.getElementById('rpMonthTitle').textContent = `${MONTH_NAMES_ES[rpMonth]} ${rpYear}`;
+      if (nyTodayDate) {
+        const tp = nyTodayDate.split('-').map(Number);
+        document.getElementById('rpNextBtn').disabled = (rpYear > tp[0] || (rpYear === tp[0] && rpMonth >= tp[1] - 1));
+      }
+      const firstDow = (new Date(Date.UTC(rpYear, rpMonth, 1)).getUTCDay() + 6) % 7; // 0=Lun .. 6=Dom
+      const daysInM = new Date(Date.UTC(rpYear, rpMonth + 1, 0)).getUTCDate();
+      const ymStr = `${rpYear}-${String(rpMonth + 1).padStart(2, '0')}`;
+      let html = '';
+      for (let i = 0; i < firstDow; i++) html += '<div class="rp-day empty"></div>';
+      for (let d = 1; d <= daysInM; d++) {
+        const iso = `${ymStr}-${String(d).padStart(2, '0')}`;
+        const isFuture = nyTodayDate && iso > nyTodayDate;
+        const isToday = nyTodayDate && iso === nyTodayDate;
+        let cls = 'rp-day';
+        if (isFuture) cls += ' disabled';
+        else if (rpStart && rpEnd) {
+          if (rpStart === rpEnd && iso === rpStart) cls += ' single';
+          else if (iso === rpStart) cls += ' start';
+          else if (iso === rpEnd) cls += ' end';
+          else if (iso > rpStart && iso < rpEnd) cls += ' in-range';
+          else if (isToday) cls += ' today-ring';
+        } else if (isToday) cls += ' today-ring';
+        const click = isFuture ? '' : `onclick="onRpDayTap('${iso}')"`;
+        html += `<button type="button" class="${cls}" ${click}>${d}</button>`;
+      }
+      document.getElementById('rpDaysGrid').innerHTML = html;
+
+      const hint = document.getElementById('rpHint');
+      if (rpStep === 1) {
+        hint.innerHTML = `<b>${fmtShortDate(rpStart)}</b> · Toca otro día para un rango, o pulsa <b>Aplicar</b>`;
+      } else if (rpStart && rpEnd && rpStart !== rpEnd) {
+        const cnt = daysBetween(rpStart, rpEnd);
+        hint.innerHTML = `<b>${cnt} días:</b> ${fmtShortDate(rpStart)} → ${fmtShortDate(rpEnd)}`;
+      } else if (rpStart) {
+        hint.innerHTML = `<b>1 día:</b> ${fmtShortDate(rpStart)}`;
+      }
+    }
+    function applyRangeModal() {
+      if (!rpStart) return;
+      const s = rpStart, e = rpEnd || rpStart;
+      closeRangeModal();
+      loadData(s, e, selectedMonth);
     }
     function shiftMonth(delta) {
       const cur = selectedMonth || (nyTodayDate ? nyTodayDate.slice(0, 7) : null);
@@ -638,10 +864,9 @@
       const sevenStart = addDays(d.todayDate, -6);
       const monthStart = d.todayDate.slice(0, 8) + '01';
 
-      const sp = document.getElementById('startPicker');
-      const ep = document.getElementById('endPicker');
-      sp.max = d.todayDate; ep.max = d.todayDate;
-      sp.value = startDate; ep.value = endDate;
+      document.getElementById('rangeTriggerLabel').textContent = isRange
+        ? `${fmtShortDate(startDate)} → ${fmtShortDate(endDate)}`
+        : fmtShortDate(startDate);
 
       document.getElementById('btnToday').className = 'date-btn' + (!isRange && startDate === d.todayDate ? ' active' : '');
       document.getElementById('btnYest').className = 'date-btn' + (!isRange && startDate === yestDate ? ' active' : '');
