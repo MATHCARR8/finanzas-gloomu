@@ -435,14 +435,15 @@
 <body>
   <div class="app">
     <div id="lockScreen" class="lock-screen">
-      <div class="card lock-card">
+      <form class="card lock-card" onsubmit="event.preventDefault(); submitKey();">
         <h2>Finanzas Privadas</h2>
-        <p>Ingresa tu clave de acceso una sola vez para desbloquear este dispositivo.</p>
+        <p>Ingresa tu clave una sola vez. Este dispositivo la recordará automáticamente.</p>
+        <input type="text" name="username" value="finanzas-gloomu" autocomplete="username" style="display:none;" />
         <div class="field">
-          <input id="keyInput" type="password" placeholder="Clave privada" />
+          <input id="keyInput" name="password" type="password" autocomplete="current-password" placeholder="Clave privada" />
         </div>
-        <button class="btn-primary" onclick="submitKey()">Entrar</button>
-      </div>
+        <button class="btn-primary" type="submit">Entrar</button>
+      </form>
     </div>
 
     <div id="mainApp" style="display:none;">
@@ -742,15 +743,73 @@
     let dashboardKey = "";
     let currentData = null, selectedStart = null, selectedEnd = null, selectedMonth = null, nyTodayDate = null, savedTests = [];
 
-    function initAuth() {
+    function setCookieKey(k) {
+      try {
+        document.cookie = 'finanzas_key=' + encodeURIComponent(k) + '; max-age=31536000; path=/; SameSite=Lax; Secure';
+      } catch (e) {}
+    }
+    function getCookieKey() {
+      try {
+        const m = document.cookie.match(/(?:^|;\s*)finanzas_key=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+      } catch (e) { return ''; }
+    }
+    function clearAllSavedKeys() {
+      try { localStorage.removeItem('finanzas_key'); } catch (e) {}
+      try { document.cookie = 'finanzas_key=; max-age=0; path=/; SameSite=Lax; Secure'; } catch (e) {}
+      try {
+        const req = indexedDB.open('finanzas_auth_db', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('kv');
+        req.onsuccess = () => {
+          const tx = req.result.transaction('kv', 'readwrite');
+          tx.objectStore('kv').delete('key');
+        };
+      } catch (e) {}
+    }
+    function persistKeyEverywhere(k) {
+      try { localStorage.setItem('finanzas_key', k); } catch (e) {}
+      setCookieKey(k);
+      try {
+        const req = indexedDB.open('finanzas_auth_db', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('kv');
+        req.onsuccess = () => {
+          const tx = req.result.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put(k, 'key');
+        };
+      } catch (e) {}
+    }
+    function readIdbKey() {
+      return new Promise((resolve) => {
+        try {
+          const req = indexedDB.open('finanzas_auth_db', 1);
+          req.onupgradeneeded = () => req.result.createObjectStore('kv');
+          req.onerror = () => resolve('');
+          req.onsuccess = () => {
+            try {
+              const tx = req.result.transaction('kv', 'readonly');
+              const g = tx.objectStore('kv').get('key');
+              g.onsuccess = () => resolve(String(g.result || '').trim());
+              g.onerror = () => resolve('');
+            } catch (e) { resolve(''); }
+          };
+        } catch (e) { resolve(''); }
+      });
+    }
+
+    async function initAuth() {
       const urlParams = new URLSearchParams(window.location.search);
       const urlKey = (urlParams.get('key') || '').trim();
       if (urlKey) {
         dashboardKey = urlKey;
-        try { localStorage.setItem('finanzas_key', urlKey); } catch (e) {}
+        persistKeyEverywhere(urlKey);
         try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
       } else {
-        try { dashboardKey = (localStorage.getItem('finanzas_key') || '').trim(); } catch (e) {}
+        let saved = '';
+        try { saved = (localStorage.getItem('finanzas_key') || '').trim(); } catch (e) {}
+        if (!saved) saved = getCookieKey().trim();
+        if (!saved) saved = await readIdbKey();
+        dashboardKey = saved;
+        if (saved) persistKeyEverywhere(saved);
       }
 
       if (!dashboardKey) {
@@ -769,7 +828,7 @@
       const k = (document.getElementById('keyInput').value || '').trim();
       if (!k) return;
       dashboardKey = k;
-      try { localStorage.setItem('finanzas_key', k); } catch (e) {}
+      persistKeyEverywhere(k);
       initAuth();
     }
 
@@ -1221,7 +1280,7 @@
         const json = await res.json();
         if (!json.ok) {
           if (String(json.error || '').includes('Clave')) {
-            try { localStorage.removeItem('finanzas_key'); } catch (e) {}
+            clearAllSavedKeys();
             dashboardKey = '';
             initAuth();
             return;
