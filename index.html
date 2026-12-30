@@ -84,7 +84,8 @@
       border-bottom: 1px solid var(--border);
       margin-bottom: 10px;
     }
-    .tw-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .tw-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .tw-title-text { min-width: 0; flex: 1; }
     .tw-home-ico {
       width: 24px; height: 24px;
       display: inline-flex; align-items: center; justify-content: center;
@@ -92,7 +93,7 @@
       flex-shrink: 0;
     }
     .tw-title-wrap h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; color: var(--text); }
-    .tw-sub { font-size: 11px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tw-sub { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
     .btn-refresh {
       background: var(--surface);
       color: var(--text-2);
@@ -661,7 +662,7 @@
       <div id="viewTests" style="display:none;">
         <div class="tw-header">
           <div class="tw-title-wrap">
-            <div><h1>Mis Productos</h1><div class="tw-sub">Toca un producto para ver breakeven, ROAS y costos</div></div>
+            <div class="tw-title-text"><h1>Mis Productos</h1><div class="tw-sub">Toca uno para ver breakeven, ROAS y costos</div></div>
           </div>
           <button class="btn-refresh" style="background:var(--text);color:#fff;border-color:var(--text);" onclick="openNewTestForm(null)">+ Nuevo</button>
         </div>
@@ -671,7 +672,7 @@
       <div id="viewNewTest" style="display:none;">
         <div class="tw-header">
           <div class="tw-title-wrap">
-            <div><h1 id="formTitle">Nuevo Producto</h1><div class="tw-sub">Calculadora Breakeven y KPIs Objetivo</div></div>
+            <div class="tw-title-text"><h1 id="formTitle">Nuevo Producto</h1><div class="tw-sub">Calculadora Breakeven y KPIs Objetivo</div></div>
           </div>
           <button class="btn-refresh" onclick="switchView('tests')">✕ Cerrar</button>
         </div>
