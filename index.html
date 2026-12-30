@@ -113,6 +113,60 @@
     .milestone-val { font-size: 22px; font-weight: 800; color: #fbbf24; letter-spacing: -0.5px; }
     .gold-txt { color: #fbbf24; font-weight: 700; }
     .rec-date { font-size: 10px; color: var(--muted); display: block; text-align: right; font-weight: 500; }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .cal-cell {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      text-align: center;
+      cursor: pointer;
+    }
+    .cal-cell.future { opacity: 0.35; cursor: default; }
+    .cal-cell.today { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); }
+    .cal-day {
+      background: rgba(16, 185, 129, 0.22);
+      color: #a7f3d0;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 0;
+    }
+    .cal-cell.today .cal-day { background: rgba(56, 189, 248, 0.28); color: var(--blue); }
+    .cal-cell.future .cal-day { background: var(--card-2); color: var(--muted); }
+    .cal-val {
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 0;
+      min-height: 28px;
+      color: var(--text);
+    }
+    .cal-val.zero { color: var(--muted); font-weight: 600; }
+    .month-picker-bar {
+      display: grid;
+      grid-template-columns: 34px 1fr 34px;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .month-input {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      color-scheme: dark;
+      text-align: center;
+      -webkit-appearance: none;
+    }
     .warning-box { background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a; border-radius: 12px; padding: 10px; font-size: 12px; margin-bottom: 11px; display: none; overflow-wrap: anywhere; word-break: break-word; }
     .loading { text-align: center; padding: 28px 10px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; word-break: break-word; }
     .sheet-link { display: block; text-align: center; color: var(--blue); text-decoration: none; font-size: 13px; font-weight: 600; margin-top: 12px; }
@@ -238,11 +292,20 @@
           <div class="card"><div class="section-title" id="prodTitle">Por Producto (Hoy)</div><div id="productsList"><div class="row-item"><span class="row-meta">Sin pedidos hoy todavía.</span></div></div></div>
           <div class="card">
             <div class="section-title" id="monthTitle">Resumen del Mes</div>
+            <div class="month-picker-bar">
+              <button class="date-btn" id="btnPrevMonth" onclick="shiftMonth(-1)">◀</button>
+              <input class="month-input" id="monthPicker" type="month" onchange="onMonthPickerChange()" />
+              <button class="date-btn" id="btnNextMonth" onclick="shiftMonth(1)">▶</button>
+            </div>
             <div class="row-item"><span class="row-name">Pedidos del Mes</span><b id="mOrders">0</b></div>
             <div class="row-item"><span class="row-name">Revenue del Mes</span><b id="mSales">$0.00</b></div>
             <div class="row-item"><span class="row-name">Profit del Mes</span><b id="mProfit" class="pos-txt">$0.00</b></div>
             <div class="row-item"><span class="row-name">Margen del Mes</span><b id="mMargin">0.0%</b></div>
             <div class="row-item"><span class="row-name">Proyección Profit Mes</span><b id="mProjProfit">$0.00</b></div>
+          </div>
+          <div class="card">
+            <div class="section-title" id="calTitle">📅 Pedidos por Día</div>
+            <div class="cal-grid" id="monthCalGrid"></div>
           </div>
           <div class="card">
             <div class="section-title">🏆 Récords de la Tienda</div>
@@ -333,7 +396,7 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzslq0pmYXe31qMdj3WhtfJ6V8ZqWNpBrQ5n9cFYiwWSalabmpQsS-d0i8MWgzuzaY_/exec";
     let dashboardKey = "";
-    let currentData = null, selectedStart = null, selectedEnd = null, nyTodayDate = null, savedTests = [];
+    let currentData = null, selectedStart = null, selectedEnd = null, selectedMonth = null, nyTodayDate = null, savedTests = [];
 
     function initAuth() {
       const urlParams = new URLSearchParams(window.location.search);
@@ -539,9 +602,23 @@
     function onRangePickerChange() {
       const s = document.getElementById('startPicker').value;
       const e = document.getElementById('endPicker').value;
-      if (s && e) loadData(s, e);
-      else if (s) loadData(s, s);
-      else if (e) loadData(e, e);
+      if (s && e) loadData(s, e, selectedMonth);
+      else if (s) loadData(s, s, selectedMonth);
+      else if (e) loadData(e, e, selectedMonth);
+    }
+    function shiftMonth(delta) {
+      const cur = selectedMonth || (nyTodayDate ? nyTodayDate.slice(0, 7) : null);
+      if (!cur) return;
+      const parts = cur.split('-').map(Number);
+      const dt = new Date(Date.UTC(parts[0], parts[1] - 1 + delta, 1));
+      const nextYm = dt.toISOString().slice(0, 7);
+      const maxYm = nyTodayDate ? nyTodayDate.slice(0, 7) : nextYm;
+      if (nextYm > maxYm) return;
+      loadData(selectedStart, selectedEnd, nextYm);
+    }
+    function onMonthPickerChange() {
+      const ym = document.getElementById('monthPicker').value;
+      if (ym) loadData(selectedStart, selectedEnd, ym);
     }
     function getStoredAdsKey(s, e) { return 'manual_ads_' + s + (e && e !== s ? '_' + e : ''); }
     function onManualAdsChange() {
@@ -616,19 +693,47 @@
           return `<div class="row-item"><div><div class="row-name">${p.name}</div><div class="row-meta">${p.orders} pedidos · Ventas ${fmtUsd(p.sales, false)} · COGS ${fmtUsd(p.cogs, false)}</div></div><div class="${pProfit >= 0 ? 'pos-txt' : 'neg-txt'}">${fmtUsd(pProfit, true)}</div></div>`;
         }).join('');
       }
-      const addLive = !isRange;
+      const isCurrM = d.monthClosed.isCurrentMonth !== false;
+      const addLive = !isRange && isCurrM && d.isToday;
       const mOrders = d.monthClosed.orders + (addLive ? orders : 0);
       const mSales = d.monthClosed.sales + (addLive ? sales : 0);
       const mProfit = d.monthClosed.profit + (addLive ? profit : 0);
       const mMargin = mSales > 0 ? (mProfit / mSales) * 100 : 0;
       const activeDays = d.monthClosed.daysCount + (addLive && (orders > 0 || adSpend > 0) ? 1 : 0);
       const projProfit = activeDays > 0 ? (mProfit / activeDays) * d.monthClosed.daysInMonth : 0;
+      const curMaxYm = (d.todayDate || '').slice(0, 7);
+      const ym = d.monthClosed.yearMonth || curMaxYm;
+      const mp = document.getElementById('monthPicker');
+      mp.max = curMaxYm;
+      mp.value = ym;
+      document.getElementById('btnNextMonth').disabled = (ym >= curMaxYm);
       document.getElementById('monthTitle').textContent = `Mes ${d.monthClosed.label}`;
       document.getElementById('mOrders').textContent = mOrders.toLocaleString('en-US');
       document.getElementById('mSales').textContent = fmtUsd(mSales, false);
       const mProfitEl = document.getElementById('mProfit'); mProfitEl.textContent = fmtUsd(mProfit, true); mProfitEl.className = mProfit >= 0 ? 'pos-txt' : 'neg-txt';
       document.getElementById('mMargin').textContent = mMargin.toFixed(1) + '%';
       document.getElementById('mProjProfit').textContent = fmtUsd(projProfit, true);
+
+      // Calendario mensual de pedidos diarios (1..daysInMonth)
+      const calGrid = document.getElementById('monthCalGrid');
+      const daysInM = d.monthClosed.daysInMonth || 31;
+      const todayNum = isCurrM ? (d.monthClosed.todayDayNum || parseInt((d.todayDate || '').slice(8, 10), 10) || 31) : daysInM;
+      const dailyMap = Object.assign({}, d.monthClosed.dailyOrders || {});
+      if (isCurrM && d.isToday) dailyMap[String(todayNum)] = orders;
+      document.getElementById('calTitle').textContent = `📅 Pedidos por Día — ${d.monthClosed.label}`;
+      let calHtml = '';
+      for (let day = 1; day <= daysInM; day++) {
+        const isFuture = isCurrM && day > todayNum;
+        const isNow = isCurrM && day === todayNum;
+        const cnt = dailyMap[String(day)] || 0;
+        const dIso = `${ym}-${String(day).padStart(2, '0')}`;
+        const cls = 'cal-cell' + (isFuture ? ' future' : '') + (isNow ? ' today' : '');
+        const clickAttr = isFuture ? '' : `onclick="loadData('${dIso}','${dIso}','${ym}')"`;
+        const valText = isFuture ? '&nbsp;' : cnt;
+        const valCls = (!isFuture && cnt === 0) ? 'cal-val zero' : 'cal-val';
+        calHtml += `<div class="${cls}" ${clickAttr}><div class="cal-day">${day}</div><div class="${valCls}">${valText}</div></div>`;
+      }
+      calGrid.innerHTML = calHtml;
 
       // Marcador superior y Récords de la Tienda
       const rec = d.records || {};
@@ -650,12 +755,13 @@
       document.getElementById('sheetLink').href = d.sheetUrl;
     }
 
-    async function loadData(startDate, endDate) {
+    async function loadData(startDate, endDate, monthYm) {
       const btn = document.getElementById('btnRefresh'); btn.disabled = true; btn.textContent = 'Cargando...';
       try {
         let url = `${API_URL}?api=1&key=${encodeURIComponent(dashboardKey)}`;
         if (startDate) url += `&start=${encodeURIComponent(startDate)}`;
         if (endDate) url += `&end=${encodeURIComponent(endDate)}`;
+        if (monthYm) url += `&month=${encodeURIComponent(monthYm)}`;
         const res = await fetch(url);
         const json = await res.json();
         if (!json.ok) {
@@ -671,6 +777,7 @@
         currentData = data;
         selectedStart = data.startDate || data.selectedDate;
         selectedEnd = data.endDate || data.selectedDate;
+        selectedMonth = (data.monthClosed && data.monthClosed.yearMonth) || (data.todayDate || '').slice(0, 7);
         nyTodayDate = data.todayDate;
         savedTests = data.testProducts || [];
         if (!data.metaConnected) {
