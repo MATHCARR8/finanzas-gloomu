@@ -762,17 +762,12 @@
             <div class="field"><label>Costo Prod. ($)</label><input id="tCogs" type="number" inputmode="decimal" step="0.01" value="22" oninput="updateCalcPreview()" /></div>
             <div class="field"><label>Margen %</label><input id="tMargin" type="number" inputmode="decimal" step="0.1" value="20" oninput="updateCalcPreview()" /></div>
           </div>
-          <button class="adv-toggle" type="button" onclick="toggleAdv()">⚙ Variables avanzadas (Comisión, Costo Fijo, Tasas)</button>
+          <button class="adv-toggle" type="button" onclick="toggleAdv()">⚙ Variables avanzadas (Comisión, Costo Fijo, Cashback)</button>
           <div id="advBox" style="display:none;">
             <div class="grid-3">
               <div class="field"><label>Comisión %</label><input id="tFee" type="number" inputmode="decimal" step="0.1" value="7" oninput="updateCalcPreview()" /></div>
               <div class="field"><label>Costo Fijo ($)</label><input id="tFixed" type="number" inputmode="decimal" step="0.1" value="1" oninput="updateCalcPreview()" /></div>
               <div class="field"><label>Cashback %</label><input id="tCb" type="number" inputmode="decimal" step="0.1" value="1.5" oninput="updateCalcPreview()" /></div>
-            </div>
-            <div class="grid-3">
-              <div class="field"><label>Carrito %</label><input id="tAtc" type="number" inputmode="decimal" step="0.1" value="10" oninput="updateCalcPreview()" /></div>
-              <div class="field"><label>Checkout %</label><input id="tIc" type="number" inputmode="decimal" step="0.1" value="6" oninput="updateCalcPreview()" /></div>
-              <div class="field"><label>Conversión %</label><input id="tCvr" type="number" inputmode="decimal" step="0.1" value="2" oninput="updateCalcPreview()" /></div>
             </div>
           </div>
         </div>
@@ -1056,8 +1051,7 @@
         aov: parseFloat(document.getElementById('tAov').value) || 0, cogs: parseFloat(document.getElementById('tCogs').value) || 0,
         targetMarginPct: parseFloat(document.getElementById('tMargin').value) || 0, feePct: parseFloat(document.getElementById('tFee').value) || 0,
         fixed: parseFloat(document.getElementById('tFixed').value) || 0, cashbackPct: parseFloat(document.getElementById('tCb').value) || 0,
-        atcPct: parseFloat(document.getElementById('tAtc').value) || 10, icPct: parseFloat(document.getElementById('tIc').value) || 6,
-        cvrPct: parseFloat(document.getElementById('tCvr').value) || 2
+        atcPct: 10, icPct: 6, cvrPct: 2
       };
     }
 
@@ -1070,9 +1064,6 @@
       else { badge.className = 'badge bad'; badge.textContent = 'Exigente'; }
       document.getElementById('calcTableBody').innerHTML = `
         <tr><td><b>Costo por Adquisición</b></td><td><b>${fmtUsd(k.cppBe, false)}</b></td><td class="pos-txt">${fmtUsd(k.cppObj, false)}</td></tr>
-        <tr><td>Costo por Inicio de Checkout</td><td>${fmtUsd(k.cpicBe, false)}</td><td>${fmtUsd(k.cpicObj, false)}</td></tr>
-        <tr><td>Costo por Añadir al Carrito</td><td>${fmtUsd(k.cpatcBe, false)}</td><td>${fmtUsd(k.cpatcObj, false)}</td></tr>
-        <tr><td>Costo por Vista de Contenido</td><td>${fmtUsd(k.cpvcBe, false)}</td><td>${fmtUsd(k.cpvcObj, false)}</td></tr>
         <tr><td><b>ROAS</b></td><td><b>${k.roasBe.toFixed(2)}x</b></td><td class="blue-txt">${k.roasObj.toFixed(2)}x</td></tr>
         <tr><td>Costo por Adq. (c/ Cashback)</td><td class="blue-txt">${fmtUsd(k.cppBeCb, false)}</td><td class="pos-txt">+${fmtUsd(k.profitPerOrder, false)}/ped</td></tr>`;
     }
@@ -1087,9 +1078,6 @@
       document.getElementById('tFee').value = existing ? existing.feePct : (currentData ? Math.round(currentData.feeRate * 100) : 7);
       document.getElementById('tFixed').value = existing ? existing.fixed : 1;
       document.getElementById('tCb').value = existing ? existing.cashbackPct : (currentData ? Number((currentData.cashbackRate * 100).toFixed(1)) : 1.5);
-      document.getElementById('tAtc').value = existing ? existing.atcPct : 10;
-      document.getElementById('tIc').value = existing ? existing.icPct : 6;
-      document.getElementById('tCvr').value = existing ? existing.cvrPct : 2;
       document.getElementById('advBox').style.display = 'none';
       updateCalcPreview();
       switchView('new');
@@ -1264,9 +1252,6 @@
           <div class="section-title">Breakeven y Objetivos (${p.targetMarginPct}%)</div>
           <table class="kpi-table"><thead><tr><th>Métrica</th><th>Breakeven</th><th>Objetivo</th></tr></thead><tbody>
             <tr><td><b>Costo por Adquisición</b></td><td><b>${fmtUsd(k.cppBe, false)}</b></td><td class="pos-txt">${fmtUsd(k.cppObj, false)}</td></tr>
-            <tr><td>Costo por Inicio de Checkout</td><td>${fmtUsd(k.cpicBe, false)}</td><td>${fmtUsd(k.cpicObj, false)}</td></tr>
-            <tr><td>Costo por Añadir al Carrito</td><td>${fmtUsd(k.cpatcBe, false)}</td><td>${fmtUsd(k.cpatcObj, false)}</td></tr>
-            <tr><td>Costo por Vista de Contenido</td><td>${fmtUsd(k.cpvcBe, false)}</td><td>${fmtUsd(k.cpvcObj, false)}</td></tr>
             <tr><td><b>ROAS</b></td><td><b>${k.roasBe.toFixed(2)}x</b></td><td class="blue-txt">${k.roasObj.toFixed(2)}x</td></tr>
             <tr><td>Costo por Adq. (c/ Cashback ${p.cashbackPct}%)</td><td class="blue-txt">${fmtUsd(k.cppBeCb, false)}</td><td class="pos-txt">+${fmtUsd(k.profitPerOrder, false)}/ped</td></tr>
           </tbody></table>
