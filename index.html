@@ -568,9 +568,24 @@
       padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
       z-index: 50;
     }
-    .bottom-nav-inner { max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .nav-btn { background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 11px; padding: 10px 8px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; }
+    .bottom-nav-inner { max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .nav-btn { background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 11px; padding: 10px 6px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; }
     .nav-btn.active { background: var(--text); border-color: var(--text); color: #ffffff; }
+
+    /* Apps & Tier Progress Bars */
+    .app-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .app-price { font-size: 18px; font-weight: 800; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .app-price small { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .tier-wrap { margin-top: 10px; }
+    .tier-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); margin-bottom: 5px; gap: 6px; }
+    .tier-bar { width: 100%; height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .tier-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+    .tier-fill.ok { background: var(--green); }
+    .tier-fill.warn { background: var(--amber); }
+    .tier-fill.danger { background: var(--red); }
+    .tier-next { font-size: 11px; margin-top: 6px; font-weight: 600; }
+    .tier-row-edit { display: grid; grid-template-columns: 1fr 1fr 34px; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .tier-row-edit input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 9px; padding: 8px; font-size: 13px; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -873,6 +888,61 @@
         <div id="prodDetailBody"></div>
       </div>
 
+      <div id="viewApps" style="display:none;">
+        <div class="tw-header">
+          <div class="tw-title-wrap">
+            <div class="tw-title-text"><h1>Mis Apps</h1><div class="tw-sub">Costos mensuales y alerta de tramos por pedidos</div></div>
+          </div>
+          <button class="btn-refresh" style="background:var(--text);color:#fff;border-color:var(--text);" onclick="openNewAppForm(null)">+ Nueva</button>
+        </div>
+        <div class="card" id="appsSummaryCard">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div class="kpi-label">Total Apps (Este Mes)</div>
+              <div class="pin-val" id="appsTotalMonthly" style="font-size:26px;margin-top:4px;">US$0.00</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="kpi-label">Pedidos del Mes</div>
+              <div style="font-size:20px;font-weight:800;color:var(--blue);margin-top:4px;" id="appsMonthOrders">0</div>
+            </div>
+          </div>
+        </div>
+        <div id="savedAppsList"></div>
+      </div>
+
+      <div id="viewNewApp" style="display:none;">
+        <div class="tw-header">
+          <div class="tw-title-wrap">
+            <div class="tw-title-text"><h1 id="appFormTitle">Nueva App</h1><div class="tw-sub">Precio fijo o por tramos de pedidos mensuales</div></div>
+          </div>
+          <button class="btn-refresh" onclick="switchView('apps')">✕ Cerrar</button>
+        </div>
+        <div class="card">
+          <input type="hidden" id="aId" value="" />
+          <div class="field"><label>Nombre de la App</label><input id="aName" type="text" placeholder="Ej. AfterSell, Kaching, Shopify Basic" /></div>
+          <div class="field">
+            <label>Tipo de Cobro</label>
+            <div class="country-pills" style="margin-bottom:0;">
+              <button type="button" class="country-pill active" id="aTypeFijo" onclick="setAppFormType('FIJO')">Precio Fijo</button>
+              <button type="button" class="country-pill" id="aTypeTramos" onclick="setAppFormType('TRAMOS')">Por Tramos</button>
+            </div>
+          </div>
+          <div id="aFixedBox" class="field">
+            <label>Costo Mensual (USD)</label>
+            <input id="aFixedPrice" type="number" inputmode="decimal" step="0.01" placeholder="29.99" />
+          </div>
+          <div id="aTiersBox" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;">Tramos (Hasta X pedidos → USD/mes)</label>
+              <button type="button" class="btn-ghost" onclick="addAppTierRow('', '')">+ Tramo</button>
+            </div>
+            <div id="aTiersList"></div>
+            <div class="row-meta" style="margin-bottom:8px;">Ejemplo: Hasta 100 pedidos → $34.99 · Hasta 500 → $54.99 · Hasta 99999 → $99.99</div>
+          </div>
+          <button class="btn-primary" id="btnSaveApp" onclick="saveCurrentApp()">Guardar App</button>
+        </div>
+      </div>
+
       <div id="viewNewTest" style="display:none;">
         <div class="tw-header">
           <div class="tw-title-wrap">
@@ -932,13 +1002,14 @@
     <div class="bottom-nav-inner">
       <button class="nav-btn active" id="navDash" onclick="switchView('dash')">📊 Summary</button>
       <button class="nav-btn" id="navTests" onclick="switchView('tests')">📦 Productos</button>
+      <button class="nav-btn" id="navApps" onclick="switchView('apps')">🧩 Apps</button>
     </div>
   </div>
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzslq0pmYXe31qMdj3WhtfJ6V8ZqWNpBrQ5n9cFYiwWSalabmpQsS-d0i8MWgzuzaY_/exec";
     let dashboardKey = "";
-    let currentData = null, selectedStart = null, selectedEnd = null, selectedMonth = null, nyTodayDate = null, savedTests = [];
+    let currentData = null, selectedStart = null, selectedEnd = null, selectedMonth = null, nyTodayDate = null, savedTests = [], savedApps = [];
 
     function bytesToB64Url(buf) {
       const bytes = new Uint8Array(buf);
@@ -1148,10 +1219,184 @@
       document.getElementById('viewTests').style.display = name === 'tests' ? 'block' : 'none';
       document.getElementById('viewProductDetail').style.display = name === 'detail' ? 'block' : 'none';
       document.getElementById('viewNewTest').style.display = name === 'new' ? 'block' : 'none';
+      document.getElementById('viewApps').style.display = name === 'apps' ? 'block' : 'none';
+      document.getElementById('viewNewApp').style.display = name === 'newApp' ? 'block' : 'none';
       document.getElementById('navDash').className = 'nav-btn' + (name === 'dash' ? ' active' : '');
       document.getElementById('navTests').className = 'nav-btn' + (name === 'tests' || name === 'detail' || name === 'new' ? ' active' : '');
+      document.getElementById('navApps').className = 'nav-btn' + (name === 'apps' || name === 'newApp' ? ' active' : '');
       if (name === 'tests') renderSavedTests();
+      if (name === 'apps') renderSavedApps();
       window.scrollTo(0, 0);
+    }
+
+    let appFormType = 'FIJO';
+    function evalAppForOrders(app, monthOrders) {
+      if (!app || app.active === false) return { price: 0, tier: null, nextTier: null, pct: 0, remaining: null };
+      if (app.type !== 'TRAMOS' || !Array.isArray(app.tiers) || app.tiers.length === 0) {
+        return { price: Number(app.fixedPrice || 0), tier: null, nextTier: null, pct: 0, remaining: null };
+      }
+      const tiers = app.tiers.slice().sort((a, b) => Number(a.maxOrders) - Number(b.maxOrders));
+      let idx = tiers.findIndex((t) => monthOrders <= Number(t.maxOrders));
+      if (idx === -1) idx = tiers.length - 1;
+      const cur = tiers[idx];
+      const next = idx + 1 < tiers.length ? tiers[idx + 1] : null;
+      const maxO = Number(cur.maxOrders || 0);
+      const isUnlimited = maxO >= 50000;
+      const pct = (!isUnlimited && maxO > 0) ? Math.min(100, Math.round((monthOrders / maxO) * 100)) : 0;
+      const remaining = (!isUnlimited && maxO > 0) ? Math.max(0, maxO - monthOrders) : null;
+      return { price: Number(cur.price || 0), tier: cur, nextTier: next, pct: pct, remaining: remaining, isUnlimited: isUnlimited };
+    }
+
+    function calcTotalAppsCostForOrders(monthOrders) {
+      return (savedApps || []).reduce((acc, a) => acc + evalAppForOrders(a, monthOrders).price, 0);
+    }
+
+    function getCurrentMonthOrdersCount() {
+      if (!currentData || !currentData.monthClosed) return 0;
+      const isCurrM = currentData.monthClosed.isCurrentMonth !== false;
+      const addLive = !currentData.isRange && isCurrM && currentData.isToday;
+      return (currentData.monthClosed.orders || 0) + (addLive ? (currentData.today.orders || 0) : 0);
+    }
+
+    function renderSavedApps() {
+      const mOrders = getCurrentMonthOrdersCount();
+      const totalCost = calcTotalAppsCostForOrders(mOrders);
+      document.getElementById('appsTotalMonthly').textContent = fmtTwUsd(totalCost);
+      document.getElementById('appsMonthOrders').textContent = mOrders.toLocaleString('en-US');
+
+      const box = document.getElementById('savedAppsList');
+      if (!savedApps || savedApps.length === 0) {
+        box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);padding:26px 14px;">Aún no tienes apps cargadas.<br/><br/>Toca <b>+ Nueva</b> arriba a la derecha para agregar tus apps (precio fijo o por tramos de pedidos).</div>';
+        return;
+      }
+
+      box.innerHTML = savedApps.map((a) => {
+        const ev = evalAppForOrders(a, mOrders);
+        let bodyHtml = '';
+        if (a.type === 'TRAMOS' && ev.tier) {
+          if (ev.isUnlimited || !ev.nextTier) {
+            bodyHtml = `<div class="tier-wrap"><div class="tier-meta"><span>Tramo máximo activo</span><span>${mOrders.toLocaleString('en-US')} pedidos</span></div></div>`;
+          } else {
+            const barCls = ev.pct >= 90 ? 'danger' : (ev.pct >= 75 ? 'warn' : 'ok');
+            const badgeHtml = ev.pct >= 90
+              ? '<span class="badge bad">⚠️ Al borde del siguiente tramo</span>'
+              : (ev.pct >= 75 ? '<span class="badge warn">⚠️ Cerca de subir de tramo</span>' : '<span class="badge ok">Tramo actual</span>');
+            bodyHtml = `<div class="tier-wrap">
+              <div class="tier-meta"><span><b>${mOrders.toLocaleString('en-US')}</b> / ${Number(ev.tier.maxOrders).toLocaleString('en-US')} pedidos (${ev.pct}%)</span>${badgeHtml}</div>
+              <div class="tier-bar"><div class="tier-fill ${barCls}" style="width:${ev.pct}%"></div></div>
+              <div class="tier-next" style="color:${ev.pct >= 75 ? 'var(--amber)' : 'var(--muted)'};">Te faltan <b>${ev.remaining.toLocaleString('en-US')}</b> pedidos para subir a <b>${fmtUsd(ev.nextTier.price, false)}/mes</b></div>
+            </div>`;
+          }
+        } else {
+          bodyHtml = `<div class="row-meta" style="margin-top:6px;">Precio fijo mensual</div>`;
+        }
+        return `<div class="card">
+          <div class="app-card-head">
+            <div class="row-name" style="font-size:15px;color:var(--text);">${a.name}</div>
+            <div class="app-price">${fmtUsd(ev.price, false)}<small>/mes</small></div>
+          </div>
+          ${bodyHtml}
+          <div class="test-actions">
+            <button class="btn-ghost" onclick='openNewAppForm(${JSON.stringify(a).replace(/'/g, "&#39;")})'>Editar</button>
+            <button class="btn-danger" onclick="removeAppItem('${a.id}')">Eliminar</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function setAppFormType(t) {
+      appFormType = t === 'TRAMOS' ? 'TRAMOS' : 'FIJO';
+      document.getElementById('aTypeFijo').className = 'country-pill' + (appFormType === 'FIJO' ? ' active' : '');
+      document.getElementById('aTypeTramos').className = 'country-pill' + (appFormType === 'TRAMOS' ? ' active' : '');
+      document.getElementById('aFixedBox').style.display = appFormType === 'FIJO' ? 'block' : 'none';
+      document.getElementById('aTiersBox').style.display = appFormType === 'TRAMOS' ? 'block' : 'none';
+    }
+
+    function addAppTierRow(maxOrders, price) {
+      const list = document.getElementById('aTiersList');
+      const div = document.createElement('div');
+      div.className = 'tier-row-edit';
+      div.innerHTML = `<input type="number" inputmode="numeric" class="t-max" placeholder="Hasta pedidos" value="${maxOrders}" />
+        <input type="number" inputmode="decimal" step="0.01" class="t-price" placeholder="USD / mes" value="${price}" />
+        <button type="button" class="btn-danger" style="padding:7px 0;" onclick="this.parentElement.remove()">✕</button>`;
+      list.appendChild(div);
+    }
+
+    function openNewAppForm(existing) {
+      document.getElementById('appFormTitle').textContent = existing ? 'Editar App' : 'Nueva App';
+      document.getElementById('aId').value = existing ? existing.id : '';
+      document.getElementById('aName').value = existing ? existing.name : '';
+      document.getElementById('aFixedPrice').value = existing ? existing.fixedPrice : '';
+      const tList = document.getElementById('aTiersList');
+      tList.innerHTML = '';
+      if (existing && existing.type === 'TRAMOS' && Array.isArray(existing.tiers) && existing.tiers.length > 0) {
+        existing.tiers.forEach((t) => addAppTierRow(t.maxOrders, t.price));
+        setAppFormType('TRAMOS');
+      } else {
+        addAppTierRow(100, '');
+        addAppTierRow(500, '');
+        setAppFormType(existing ? existing.type : 'FIJO');
+      }
+      switchView('newApp');
+    }
+
+    async function saveCurrentApp() {
+      const name = (document.getElementById('aName').value || '').trim();
+      if (!name) { alert('Ponle un nombre a la app.'); return; }
+      const item = {
+        id: document.getElementById('aId').value || '',
+        name: name,
+        type: appFormType,
+        fixedPrice: parseFloat(document.getElementById('aFixedPrice').value) || 0,
+        tiers: []
+      };
+      if (appFormType === 'TRAMOS') {
+        const rows = document.querySelectorAll('#aTiersList .tier-row-edit');
+        rows.forEach((row) => {
+          const maxO = parseInt(row.querySelector('.t-max').value, 10);
+          const pr = parseFloat(row.querySelector('.t-price').value);
+          if (!isNaN(maxO) && maxO > 0 && !isNaN(pr) && pr >= 0) {
+            item.tiers.push({ maxOrders: maxO, price: pr });
+          }
+        });
+        if (item.tiers.length === 0) { alert('Agrega al menos un tramo válido.'); return; }
+      }
+      const btn = document.getElementById('btnSaveApp');
+      btn.disabled = true; btn.textContent = 'Guardando...';
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveApp', key: dashboardKey, item: item })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Error guardando app');
+        savedApps = json.apps || [];
+        render();
+        switchView('apps');
+      } catch (err) {
+        alert('Error guardando app: ' + (err && err.message ? err.message : err));
+      } finally {
+        btn.disabled = false; btn.textContent = 'Guardar App';
+      }
+    }
+
+    async function removeAppItem(id) {
+      if (!confirm('¿Eliminar esta app?')) return;
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'deleteApp', key: dashboardKey, id: id })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Error eliminando app');
+        savedApps = json.apps || [];
+        render();
+        renderSavedApps();
+      } catch (err) {
+        alert('Error: ' + (err && err.message ? err.message : err));
+      }
     }
 
     function toggleAdv() { const box = document.getElementById('advBox'); box.style.display = box.style.display === 'none' ? 'block' : 'none'; }
@@ -1810,10 +2055,12 @@
       document.getElementById('mCogs').textContent = fmtUsd(mCogs, false);
       document.getElementById('mFeesLbl').textContent = `Comisiones (${Math.round(d.feeRate * 100)}%)`;
       document.getElementById('mFees').textContent = fmtUsd(mFees, false);
+      const monthAllOrders = d.monthClosed.orders + (addLive ? orders : 0);
+      const calcApps = selectedMonthProduct === 'ALL' ? calcTotalAppsCostForOrders(monthAllOrders) : 0;
       document.getElementById('mChargebacks').textContent = fmtUsd(d.monthClosed.chargebacks || 0, false);
       document.getElementById('mRefunds').textContent = fmtUsd(d.monthClosed.refunds || 0, false);
       document.getElementById('mEditorsCost').textContent = fmtUsd(d.monthClosed.editorsCost || 0, false);
-      document.getElementById('mAppsCost').textContent = fmtUsd(d.monthClosed.appsCost || 0, false);
+      document.getElementById('mAppsCost').textContent = fmtUsd(calcApps || d.monthClosed.appsCost || 0, false);
       document.getElementById('mCashback').textContent = '+' + fmtUsd(mCashback, false);
       const mProfitEl = document.getElementById('mProfit'); mProfitEl.textContent = fmtUsd(mProfit, true); mProfitEl.className = mProfit >= 0 ? 'pos-txt' : 'neg-txt';
       document.getElementById('mMargin').textContent = mMargin.toFixed(1) + '%';
@@ -1890,6 +2137,7 @@
         selectedMonth = (data.monthClosed && data.monthClosed.yearMonth) || (data.todayDate || '').slice(0, 7);
         nyTodayDate = data.todayDate;
         savedTests = data.testProducts || [];
+        savedApps = data.apps || [];
         document.getElementById('faceIdSetupBanner').style.display = (supportsWebAuthn() && !data.hasFaceId) ? 'flex' : 'none';
         if (!data.metaConnected && !data.hasHistoricalAds) {
           try {
