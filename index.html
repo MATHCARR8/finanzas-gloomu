@@ -793,6 +793,9 @@
             <div class="row-item"><span class="row-name">Costo en Anuncios (Ads)</span><b id="mAds">$0.00</b></div>
             <div class="row-item"><span class="row-name">Costo de Producto (COGS)</span><b id="mCogs">$0.00</b></div>
             <div class="row-item"><span class="row-name" id="mFeesLbl">Comisiones (7%)</span><b id="mFees">$0.00</b></div>
+            <div class="row-item"><span class="row-name">Chargebacks</span><b id="mChargebacks">$0.00</b></div>
+            <div class="row-item"><span class="row-name">Devoluciones</span><b id="mRefunds">$0.00</b></div>
+            <div class="row-item"><span class="row-name">Aplicaciones</span><b id="mAppsCost">$0.00</b></div>
             <div class="row-item"><span class="row-name">Cashback Ads</span><b id="mCashback" class="blue-txt">+$0.00</b></div>
             <div class="row-item"><span class="row-name">Profit del Mes</span><b id="mProfit" class="pos-txt">$0.00</b></div>
             <div class="row-item"><span class="row-name">Margen del Mes</span><b id="mMargin">0.0%</b></div>
@@ -1806,6 +1809,9 @@
       document.getElementById('mCogs').textContent = fmtUsd(mCogs, false);
       document.getElementById('mFeesLbl').textContent = `Comisiones (${Math.round(d.feeRate * 100)}%)`;
       document.getElementById('mFees').textContent = fmtUsd(mFees, false);
+      document.getElementById('mChargebacks').textContent = fmtUsd(d.monthClosed.chargebacks || 0, false);
+      document.getElementById('mRefunds').textContent = fmtUsd(d.monthClosed.refunds || 0, false);
+      document.getElementById('mAppsCost').textContent = fmtUsd(d.monthClosed.appsCost || 0, false);
       document.getElementById('mCashback').textContent = '+' + fmtUsd(mCashback, false);
       const mProfitEl = document.getElementById('mProfit'); mProfitEl.textContent = fmtUsd(mProfit, true); mProfitEl.className = mProfit >= 0 ? 'pos-txt' : 'neg-txt';
       document.getElementById('mMargin').textContent = mMargin.toFixed(1) + '%';
