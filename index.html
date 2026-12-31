@@ -2014,7 +2014,12 @@
       const mAds = baseMAds + (addLive ? livePAds : 0);
       const mFees = mSales * d.feeRate;
       const mCashback = baseMCashback + (addLive ? livePCashback : 0);
-      const mProfit = baseMProfit + (addLive ? livePProfit : 0);
+      const monthAllOrders = d.monthClosed.orders + (addLive ? orders : 0);
+      const mChargebacks = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.chargebacks || 0) : 0;
+      const mRefunds = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.refunds || 0) : 0;
+      const mEditors = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.editorsCost || 0) : 0;
+      const mApps = selectedMonthProduct === 'ALL' ? (calcTotalAppsCostForOrders(monthAllOrders) || Number(d.monthClosed.appsCost || 0)) : 0;
+      const mProfit = (baseMProfit + (addLive ? livePProfit : 0)) - (mChargebacks + mRefunds + mEditors + mApps);
       const mMargin = mSales > 0 ? (mProfit / mSales) * 100 : 0;
       const daysInMonthNum = d.monthClosed.daysInMonth || 31;
       const elapsedDays = isCurrM
@@ -2055,12 +2060,10 @@
       document.getElementById('mCogs').textContent = fmtUsd(mCogs, false);
       document.getElementById('mFeesLbl').textContent = `Comisiones (${Math.round(d.feeRate * 100)}%)`;
       document.getElementById('mFees').textContent = fmtUsd(mFees, false);
-      const monthAllOrders = d.monthClosed.orders + (addLive ? orders : 0);
-      const calcApps = selectedMonthProduct === 'ALL' ? calcTotalAppsCostForOrders(monthAllOrders) : 0;
-      document.getElementById('mChargebacks').textContent = fmtUsd(d.monthClosed.chargebacks || 0, false);
-      document.getElementById('mRefunds').textContent = fmtUsd(d.monthClosed.refunds || 0, false);
-      document.getElementById('mEditorsCost').textContent = fmtUsd(d.monthClosed.editorsCost || 0, false);
-      document.getElementById('mAppsCost').textContent = fmtUsd(calcApps || d.monthClosed.appsCost || 0, false);
+      document.getElementById('mChargebacks').textContent = fmtUsd(mChargebacks, false);
+      document.getElementById('mRefunds').textContent = fmtUsd(mRefunds, false);
+      document.getElementById('mEditorsCost').textContent = fmtUsd(mEditors, false);
+      document.getElementById('mAppsCost').textContent = fmtUsd(mApps, false);
       document.getElementById('mCashback').textContent = '+' + fmtUsd(mCashback, false);
       const mProfitEl = document.getElementById('mProfit'); mProfitEl.textContent = fmtUsd(mProfit, true); mProfitEl.className = mProfit >= 0 ? 'pos-txt' : 'neg-txt';
       document.getElementById('mMargin').textContent = mMargin.toFixed(1) + '%';
