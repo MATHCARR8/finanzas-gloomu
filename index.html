@@ -836,11 +836,10 @@
             <div class="field"><label>Costo Prod. ($)</label><input id="tCogs" type="number" inputmode="decimal" step="0.01" value="22" oninput="updateCalcPreview()" /></div>
             <div class="field"><label>Margen %</label><input id="tMargin" type="number" inputmode="decimal" step="0.1" value="20" oninput="updateCalcPreview()" /></div>
           </div>
-          <button class="adv-toggle" type="button" onclick="toggleAdv()">⚙ Variables avanzadas (Comisión, Costo Fijo, Cashback)</button>
+          <button class="adv-toggle" type="button" onclick="toggleAdv()">⚙ Variables avanzadas (Comisión, Cashback)</button>
           <div id="advBox" style="display:none;">
-            <div class="grid-3">
+            <div class="grid-2" style="margin-bottom:0;">
               <div class="field"><label>Comisión %</label><input id="tFee" type="number" inputmode="decimal" step="0.1" value="7" oninput="updateCalcPreview()" /></div>
-              <div class="field"><label>Costo Fijo ($)</label><input id="tFixed" type="number" inputmode="decimal" step="0.1" value="1" oninput="updateCalcPreview()" /></div>
               <div class="field"><label>Cashback %</label><input id="tCb" type="number" inputmode="decimal" step="0.1" value="1.5" oninput="updateCalcPreview()" /></div>
             </div>
           </div>
@@ -1107,16 +1106,13 @@
 
     function computeKpis(p) {
       const aov = Number(p.aov || 0), cogs = Number(p.cogs || 0), fee = Number(p.feePct || 0) / 100;
-      const fixed = Number(p.fixed || 0), mg = Number(p.targetMarginPct || 0) / 100, cb = Number(p.cashbackPct || 0) / 100;
-      const atc = Number(p.atcPct || 10), ic = Number(p.icPct || 6), cvr = Number(p.cvrPct || 2);
-      const cppBe = aov * (1 - fee) - cogs - fixed;
+      const mg = Number(p.targetMarginPct || 0) / 100, cb = Number(p.cashbackPct || 0) / 100;
+      const cppBe = aov * (1 - fee) - cogs;
       const cppBeCb = cb < 1 ? cppBe / (1 - cb) : cppBe;
-      const cpicBe = ic > 0 ? cppBe * (cvr / ic) : 0, cpatcBe = atc > 0 ? cppBe * (cvr / atc) : 0, cpvcBe = cppBe * (cvr / 100);
       const roasBe = cppBe > 0 ? aov / cppBe : 0;
-      const cppObj = aov * (1 - fee - mg) - cogs - fixed;
-      const cpicObj = ic > 0 ? cppObj * (cvr / ic) : 0, cpatcObj = atc > 0 ? cppObj * (cvr / atc) : 0, cpvcObj = cppObj * (cvr / 100);
+      const cppObj = aov * (1 - fee - mg) - cogs;
       const roasObj = cppObj > 0 ? aov / cppObj : 0, profitPerOrder = aov * mg;
-      return { cppBe, cppBeCb, cpicBe, cpatcBe, cpvcBe, roasBe, cppObj, cpicObj, cpatcObj, cpvcObj, roasObj, profitPerOrder };
+      return { cppBe, cppBeCb, roasBe, cppObj, roasObj, profitPerOrder };
     }
 
     function getFormValues() {
@@ -1124,7 +1120,7 @@
         id: document.getElementById('tId').value || '', name: document.getElementById('tName').value.trim(),
         aov: parseFloat(document.getElementById('tAov').value) || 0, cogs: parseFloat(document.getElementById('tCogs').value) || 0,
         targetMarginPct: parseFloat(document.getElementById('tMargin').value) || 0, feePct: parseFloat(document.getElementById('tFee').value) || 0,
-        fixed: parseFloat(document.getElementById('tFixed').value) || 0, cashbackPct: parseFloat(document.getElementById('tCb').value) || 0,
+        fixed: 0, cashbackPct: parseFloat(document.getElementById('tCb').value) || 0,
         atcPct: 10, icPct: 6, cvrPct: 2
       };
     }
@@ -1150,7 +1146,6 @@
       document.getElementById('tCogs').value = existing ? existing.cogs : 22;
       document.getElementById('tMargin').value = existing ? existing.targetMarginPct : 20;
       document.getElementById('tFee').value = existing ? existing.feePct : (currentData ? Math.round(currentData.feeRate * 100) : 7);
-      document.getElementById('tFixed').value = existing ? existing.fixed : 1;
       document.getElementById('tCb').value = existing ? existing.cashbackPct : (currentData ? Number((currentData.cashbackRate * 100).toFixed(1)) : 1.5);
       document.getElementById('advBox').style.display = 'none';
       updateCalcPreview();
@@ -1319,7 +1314,7 @@
           <div class="grid-3">
             <div class="mini-stat"><small>Ticket Promedio</small><b style="font-size:14px;">${fmtUsd(p.aov, false)}</b></div>
             <div class="mini-stat"><small>Costo Producto</small><b style="font-size:14px;">${fmtUsd(p.cogs, false)}</b></div>
-            <div class="mini-stat"><small>Comisión / Fijo</small><b style="font-size:14px;">${p.feePct}% / $${p.fixed}</b></div>
+            <div class="mini-stat"><small>Comisión</small><b style="font-size:14px;">${p.feePct}%</b></div>
           </div>
         </div>
         <div class="card">
@@ -1342,7 +1337,7 @@
         <div class="sim-sheet">
           <div class="sim-head-yellow">
             <span>Rellena los números</span>
-            <button type="button" class="sim-reset-btn" onclick="resetProductSim(${p.aov},${p.feePct},${p.cogs},${p.fixed},${p.targetMarginPct},${p.cashbackPct})">↺ Restaurar reales</button>
+            <button type="button" class="sim-reset-btn" onclick="resetProductSim(${p.aov},${p.feePct},${p.cogs},${p.targetMarginPct},${p.cashbackPct})">↺ Restaurar reales</button>
           </div>
           <table class="sim-table">
             <tbody>
@@ -1359,11 +1354,6 @@
               <tr>
                 <td>Costo promedio pedido (envío incl.)</td>
                 <td class="sim-input-cell"><input id="simCogs" type="number" inputmode="decimal" step="0.01" value="${p.cogs}" oninput="updateProductSim()" /></td>
-                <td class="sim-unit">$</td>
-              </tr>
-              <tr class="sim-row-pink">
-                <td>Costo diario del negocio (por pedido)</td>
-                <td class="sim-input-cell"><input id="simFixed" type="number" inputmode="decimal" step="0.1" value="${p.fixed}" oninput="updateProductSim()" /></td>
                 <td class="sim-unit">$</td>
               </tr>
               <tr>
@@ -1405,11 +1395,10 @@
       updateProductSim();
     }
 
-    function resetProductSim(aov, fee, cogs, fixed, margin, cb) {
+    function resetProductSim(aov, fee, cogs, margin, cb) {
       document.getElementById('simAov').value = aov;
       document.getElementById('simFee').value = fee;
       document.getElementById('simCogs').value = cogs;
-      document.getElementById('simFixed').value = fixed;
       document.getElementById('simMargin').value = margin;
       document.getElementById('simCb').value = cb;
       updateProductSim();
@@ -1422,7 +1411,6 @@
         aov: parseFloat(aovEl.value) || 0,
         feePct: parseFloat(document.getElementById('simFee').value) || 0,
         cogs: parseFloat(document.getElementById('simCogs').value) || 0,
-        fixed: parseFloat(document.getElementById('simFixed').value) || 0,
         targetMarginPct: parseFloat(document.getElementById('simMargin').value) || 0,
         cashbackPct: parseFloat(document.getElementById('simCb').value) || 0
       });
