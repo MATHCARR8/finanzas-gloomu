@@ -747,12 +747,12 @@
 
           <div class="card"><div class="section-title" id="prodTitle">Por Producto</div><div id="productsList"><div class="row-item"><span class="row-meta">Sin pedidos todavía.</span></div></div></div>
 
-          <div class="card">
+          <div class="card" id="monthSummaryCard">
             <div class="section-title" id="monthTitle">Resumen del Mes</div>
             <div class="month-picker-bar">
-              <button class="date-btn" id="btnPrevMonth" onclick="shiftMonth(-1)">◀</button>
-              <input class="month-input" id="monthPicker" type="month" onchange="onMonthPickerChange()" />
-              <button class="date-btn" id="btnNextMonth" onclick="shiftMonth(1)">▶</button>
+              <button type="button" class="date-btn" id="btnPrevMonth" onclick="shiftMonth(-1)">◀</button>
+              <select class="month-input" id="monthPicker" onchange="onMonthPickerChange()"></select>
+              <button type="button" class="date-btn" id="btnNextMonth" onclick="shiftMonth(1)">▶</button>
             </div>
             <div class="row-item"><span class="row-name">Pedidos del Mes</span><b id="mOrders">0</b></div>
             <div class="row-item"><span class="row-name">Revenue del Mes</span><b id="mSales">$0.00</b></div>
@@ -1524,6 +1524,23 @@
       loadData(s, e, selectedMonth);
     }
 
+    function formatYearMonthEs(ym) {
+      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '';
+      const p = ym.split('-').map(Number);
+      return `${MONTH_NAMES_ES[p[1] - 1]} ${p[0]}`;
+    }
+    function setMonthLoadingUI(targetYm) {
+      const card = document.getElementById('monthSummaryCard');
+      const title = document.getElementById('monthTitle');
+      if (card) card.style.opacity = '0.55';
+      if (title && targetYm) title.textContent = `Cargando ${formatYearMonthEs(targetYm)}...`;
+      const bp = document.getElementById('btnPrevMonth');
+      const bn = document.getElementById('btnNextMonth');
+      const mp = document.getElementById('monthPicker');
+      if (bp) bp.disabled = true;
+      if (bn) bn.disabled = true;
+      if (mp) mp.disabled = true;
+    }
     function shiftMonth(delta) {
       const cur = selectedMonth || (nyTodayDate ? nyTodayDate.slice(0, 7) : null);
       if (!cur) return;
@@ -1531,12 +1548,18 @@
       const dt = new Date(Date.UTC(parts[0], parts[1] - 1 + delta, 1));
       const nextYm = dt.toISOString().slice(0, 7);
       const maxYm = nyTodayDate ? nyTodayDate.slice(0, 7) : nextYm;
-      if (nextYm > maxYm) return;
+      if (nextYm > maxYm || nextYm < '2025-01') return;
+      selectedMonth = nextYm;
+      setMonthLoadingUI(nextYm);
       loadData(selectedStart, selectedEnd, nextYm);
     }
     function onMonthPickerChange() {
       const ym = document.getElementById('monthPicker').value;
-      if (ym) loadData(selectedStart, selectedEnd, ym);
+      if (ym) {
+        selectedMonth = ym;
+        setMonthLoadingUI(ym);
+        loadData(selectedStart, selectedEnd, ym);
+      }
     }
     function getStoredAdsKey(s, e) { return 'manual_ads_' + s + (e && e !== s ? '_' + e : ''); }
     function onManualAdsChange() {
@@ -1640,8 +1663,25 @@
       const curMaxYm = (d.todayDate || '').slice(0, 7);
       const ym = d.monthClosed.yearMonth || curMaxYm;
       const mp = document.getElementById('monthPicker');
-      mp.max = curMaxYm;
+      // Poblar selector nativo de meses (funciona 100% en iPhone Safari y PWA)
+      if (curMaxYm && /^\d{4}-\d{2}$/.test(curMaxYm)) {
+        const [maxY, maxM] = curMaxYm.split('-').map(Number);
+        let opts = '';
+        let yIter = maxY, mIter = maxM;
+        for (let i = 0; i < 24; i++) {
+          const val = `${yIter}-${String(mIter).padStart(2, '0')}`;
+          if (val < '2025-01') break;
+          opts += `<option value="${val}"${val === ym ? ' selected' : ''}>${MONTH_NAMES_ES[mIter - 1]} ${yIter}</option>`;
+          mIter--;
+          if (mIter === 0) { mIter = 12; yIter--; }
+        }
+        mp.innerHTML = opts;
+      }
       mp.value = ym;
+      mp.disabled = false;
+      const mCard = document.getElementById('monthSummaryCard');
+      if (mCard) mCard.style.opacity = '1';
+      document.getElementById('btnPrevMonth').disabled = (ym <= '2025-01');
       document.getElementById('btnNextMonth').disabled = (ym >= curMaxYm);
       document.getElementById('monthTitle').textContent = `Mes ${d.monthClosed.label}`;
       document.getElementById('mOrders').textContent = mOrders.toLocaleString('en-US');
