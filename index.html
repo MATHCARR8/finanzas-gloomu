@@ -754,6 +754,11 @@
               <select class="month-input" id="monthPicker" onchange="onMonthPickerChange()"></select>
               <button type="button" class="date-btn" id="btnNextMonth" onclick="shiftMonth(1)">▶</button>
             </div>
+            <div style="margin-bottom:10px;">
+              <select class="month-input" id="monthProductFilter" onchange="onMonthProductFilterChange()" style="font-size:12px;font-weight:600;color:var(--text-2);">
+                <option value="ALL">Todos los productos</option>
+              </select>
+            </div>
             <div class="row-item"><span class="row-name">Pedidos del Mes</span><b id="mOrders">0</b></div>
             <div class="row-item"><span class="row-name">Revenue del Mes</span><b id="mSales">$0.00</b></div>
             <div class="row-item"><span class="row-name">Profit del Mes</span><b id="mProfit" class="pos-txt">$0.00</b></div>
@@ -1553,6 +1558,11 @@
       setMonthLoadingUI(nextYm);
       loadData(selectedStart, selectedEnd, nextYm);
     }
+    let selectedMonthProduct = 'ALL';
+    function onMonthProductFilterChange() {
+      selectedMonthProduct = document.getElementById('monthProductFilter').value || 'ALL';
+      render();
+    }
     function onMonthPickerChange() {
       const ym = document.getElementById('monthPicker').value;
       if (ym) {
@@ -1651,14 +1661,58 @@
         }).join('');
       }
 
-      // Mes
+      // Mes (con filtro por producto; por defecto ALL = todos los productos)
       const isCurrM = d.monthClosed.isCurrentMonth !== false;
       const addLive = !isRange && isCurrM && d.isToday;
-      const mOrders = d.monthClosed.orders + (addLive ? orders : 0);
-      const mSales = d.monthClosed.sales + (addLive ? sales : 0);
-      const mProfit = d.monthClosed.profit + (addLive ? profit : 0);
+      const byProdMap = d.monthClosed.byProduct || {};
+      const prodKeys = Object.keys(byProdMap).sort();
+      if (addLive && Array.isArray(d.products)) {
+        d.products.forEach((p) => {
+          if (p.name && prodKeys.indexOf(p.name) === -1) prodKeys.push(p.name);
+        });
+        prodKeys.sort();
+      }
+      if (selectedMonthProduct !== 'ALL' && prodKeys.indexOf(selectedMonthProduct) === -1) {
+        selectedMonthProduct = 'ALL';
+      }
+      const pFilterEl = document.getElementById('monthProductFilter');
+      if (pFilterEl) {
+        let pOpts = `<option value="ALL"${selectedMonthProduct === 'ALL' ? ' selected' : ''}>Todos los productos</option>`;
+        prodKeys.forEach((pn) => {
+          pOpts += `<option value="${pn}"${selectedMonthProduct === pn ? ' selected' : ''}>${pn}</option>`;
+        });
+        pFilterEl.innerHTML = pOpts;
+        pFilterEl.value = selectedMonthProduct;
+      }
+
+      let baseMOrders = d.monthClosed.orders;
+      let baseMSales = d.monthClosed.sales;
+      let baseMProfit = d.monthClosed.profit;
+      let baseMDays = d.monthClosed.daysCount;
+      let baseDailyMap = Object.assign({}, d.monthClosed.dailyOrders || {});
+      let livePOrders = orders, livePSales = sales, livePProfit = profit, livePAds = adSpend;
+
+      if (selectedMonthProduct !== 'ALL') {
+        const bp = byProdMap[selectedMonthProduct] || { orders: 0, sales: 0, profit: 0, daysCount: 0, dailyOrders: {} };
+        baseMOrders = bp.orders || 0;
+        baseMSales = bp.sales || 0;
+        baseMProfit = bp.profit || 0;
+        baseMDays = bp.daysCount || 0;
+        baseDailyMap = Object.assign({}, bp.dailyOrders || {});
+        const liveMatch = (d.products || []).find((x) => x.name === selectedMonthProduct);
+        livePOrders = liveMatch ? liveMatch.orders : 0;
+        livePSales = liveMatch ? liveMatch.sales : 0;
+        livePAds = liveMatch ? liveMatch.adSpend : 0;
+        livePProfit = liveMatch
+          ? (liveMatch.sales + liveMatch.adSpend * d.cashbackRate - (liveMatch.cogs + liveMatch.adSpend + liveMatch.sales * d.feeRate))
+          : 0;
+      }
+
+      const mOrders = baseMOrders + (addLive ? livePOrders : 0);
+      const mSales = baseMSales + (addLive ? livePSales : 0);
+      const mProfit = baseMProfit + (addLive ? livePProfit : 0);
       const mMargin = mSales > 0 ? (mProfit / mSales) * 100 : 0;
-      const activeDays = d.monthClosed.daysCount + (addLive && (orders > 0 || adSpend > 0) ? 1 : 0);
+      const activeDays = baseMDays + (addLive && (livePOrders > 0 || livePAds > 0) ? 1 : 0);
       const projProfit = activeDays > 0 ? (mProfit / activeDays) * d.monthClosed.daysInMonth : 0;
       const curMaxYm = (d.todayDate || '').slice(0, 7);
       const ym = d.monthClosed.yearMonth || curMaxYm;
@@ -1683,20 +1737,21 @@
       if (mCard) mCard.style.opacity = '1';
       document.getElementById('btnPrevMonth').disabled = (ym <= '2025-01');
       document.getElementById('btnNextMonth').disabled = (ym >= curMaxYm);
-      document.getElementById('monthTitle').textContent = `Mes ${d.monthClosed.label}`;
+      const prodTag = selectedMonthProduct === 'ALL' ? '' : ` · ${selectedMonthProduct}`;
+      document.getElementById('monthTitle').textContent = `Mes ${d.monthClosed.label}${prodTag}`;
       document.getElementById('mOrders').textContent = mOrders.toLocaleString('en-US');
       document.getElementById('mSales').textContent = fmtUsd(mSales, false);
       const mProfitEl = document.getElementById('mProfit'); mProfitEl.textContent = fmtUsd(mProfit, true); mProfitEl.className = mProfit >= 0 ? 'pos-txt' : 'neg-txt';
       document.getElementById('mMargin').textContent = mMargin.toFixed(1) + '%';
       document.getElementById('mProjProfit').textContent = fmtUsd(projProfit, true);
 
-      // Calendario mensual de pedidos diarios
+      // Calendario mensual de pedidos diarios (filtrado por producto si corresponde)
       const calGrid = document.getElementById('monthCalGrid');
       const daysInM = d.monthClosed.daysInMonth || 31;
       const todayNum = isCurrM ? (d.monthClosed.todayDayNum || parseInt((d.todayDate || '').slice(8, 10), 10) || 31) : daysInM;
-      const dailyMap = Object.assign({}, d.monthClosed.dailyOrders || {});
-      if (isCurrM && d.isToday) dailyMap[String(todayNum)] = orders;
-      document.getElementById('calTitle').textContent = `📅 Pedidos por Día — ${d.monthClosed.label}`;
+      const dailyMap = Object.assign({}, baseDailyMap);
+      if (isCurrM && d.isToday) dailyMap[String(todayNum)] = livePOrders;
+      document.getElementById('calTitle').textContent = `📅 Pedidos por Día — ${d.monthClosed.label}${prodTag}`;
       let calHtml = '';
       for (let day = 1; day <= daysInM; day++) {
         const isFuture = isCurrM && day > todayNum;
