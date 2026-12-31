@@ -920,6 +920,7 @@
         <div class="card">
           <input type="hidden" id="aId" value="" />
           <div class="field"><label>Nombre de la App</label><input id="aName" type="text" placeholder="Ej. AfterSell, Kaching, Shopify Basic" /></div>
+          <div class="field"><label>Día de Renovación (1–31, opcional)</label><input id="aBillingDay" type="number" inputmode="numeric" min="1" max="31" placeholder="Ej. 19 o 21 (vacío = mes calendario)" /></div>
           <div class="field">
             <label>Tipo de Cobro</label>
             <div class="country-pills" style="margin-bottom:0;">
@@ -1230,25 +1231,78 @@
     }
 
     let appFormType = 'FIJO';
-    function evalAppForOrders(app, monthOrders) {
+    function evalAppForOrders(app, ordersCount) {
       if (!app || app.active === false) return { price: 0, tier: null, nextTier: null, pct: 0, remaining: null };
       if (app.type !== 'TRAMOS' || !Array.isArray(app.tiers) || app.tiers.length === 0) {
         return { price: Number(app.fixedPrice || 0), tier: null, nextTier: null, pct: 0, remaining: null };
       }
       const tiers = app.tiers.slice().sort((a, b) => Number(a.maxOrders) - Number(b.maxOrders));
-      let idx = tiers.findIndex((t) => monthOrders <= Number(t.maxOrders));
-      if (idx === -1) idx = tiers.length - 1;
-      const cur = tiers[idx];
-      const next = idx + 1 < tiers.length ? tiers[idx + 1] : null;
-      const maxO = Number(cur.maxOrders || 0);
-      const isUnlimited = maxO >= 50000;
-      const pct = (!isUnlimited && maxO > 0) ? Math.min(100, Math.round((monthOrders / maxO) * 100)) : 0;
-      const remaining = (!isUnlimited && maxO > 0) ? Math.max(0, maxO - monthOrders) : null;
-      return { price: Number(cur.price || 0), tier: cur, nextTier: next, pct: pct, remaining: remaining, isUnlimited: isUnlimited };
+
+      // Soporte especial para tramos con costo extra por orden (ej. Track123: $19 hasta 700 + $0.05/extra hasta 2,000, luego Advanced $49)
+      for (let i = 0; i < tiers.length; i++) {
+        const t = tiers[i];
+        const maxO = Number(t.maxOrders || 0);
+        const overPer = Number(t.overagePerOrder || 0);
+        const overUntil = Number(t.overageUntil || 0);
+        const nextT = i + 1 < tiers.length ? tiers[i + 1] : null;
+
+        if (ordersCount <= maxO) {
+          const isUnl = maxO >= 50000;
+          const pct = (!isUnl && maxO > 0) ? Math.min(100, Math.round((ordersCount / maxO) * 100)) : 0;
+          const rem = (!isUnl && maxO > 0) ? Math.max(0, maxO - ordersCount) : null;
+          return {
+            price: Number(t.price || 0),
+            tier: t,
+            nextTier: nextT,
+            pct: pct,
+            remaining: rem,
+            isUnlimited: isUnl,
+            inOverage: false,
+            overagePerOrder: overPer,
+            overageUntil: overUntil,
+          };
+        }
+
+        if (overPer > 0 && overUntil > maxO && ordersCount < overUntil) {
+          const extraOrders = ordersCount - maxO;
+          const extraCost = extraOrders * overPer;
+          const totalP = Number(t.price || 0) + extraCost;
+          const pct = Math.min(100, Math.round((ordersCount / overUntil) * 100));
+          return {
+            price: totalP,
+            tier: t,
+            nextTier: nextT,
+            pct: pct,
+            remaining: Math.max(0, overUntil - ordersCount),
+            isUnlimited: false,
+            inOverage: true,
+            extraOrders: extraOrders,
+            extraCost: extraCost,
+            overagePerOrder: overPer,
+            overageUntil: overUntil,
+          };
+        }
+      }
+
+      const last = tiers[tiers.length - 1];
+      const maxL = Number(last.maxOrders || 0);
+      const isUnl = maxL >= 50000;
+      return {
+        price: Number(last.price || 0),
+        tier: last,
+        nextTier: null,
+        pct: isUnl ? 0 : 100,
+        remaining: 0,
+        isUnlimited: isUnl,
+        inOverage: false,
+      };
     }
 
-    function calcTotalAppsCostForOrders(monthOrders) {
-      return (savedApps || []).reduce((acc, a) => acc + evalAppForOrders(a, monthOrders).price, 0);
+    function calcTotalAppsCostForOrders(monthOrders, useLiveCycles) {
+      return (savedApps || []).reduce((acc, a) => {
+        const cnt = (useLiveCycles && a.billingDay > 0 && typeof a.cycleOrders === 'number') ? a.cycleOrders : monthOrders;
+        return acc + evalAppForOrders(a, cnt).price;
+      }, 0);
     }
 
     function getCurrentMonthOrdersCount() {
@@ -1260,7 +1314,7 @@
 
     function renderSavedApps() {
       const mOrders = getCurrentMonthOrdersCount();
-      const totalCost = calcTotalAppsCostForOrders(mOrders);
+      const totalCost = calcTotalAppsCostForOrders(mOrders, true);
       document.getElementById('appsTotalMonthly').textContent = fmtTwUsd(totalCost);
       document.getElementById('appsMonthOrders').textContent = mOrders.toLocaleString('en-US');
 
@@ -1271,20 +1325,40 @@
       }
 
       box.innerHTML = savedApps.map((a) => {
-        const ev = evalAppForOrders(a, mOrders);
+        const hasCycle = a.billingDay > 0 && typeof a.cycleOrders === 'number';
+        const usedOrders = hasCycle ? a.cycleOrders : mOrders;
+        const ev = evalAppForOrders(a, usedOrders);
+        const cycleNote = hasCycle
+          ? `<div class="row-meta" style="margin-top:3px;">Ciclo: ${fmtShortDate(a.cycleStart)} → ${fmtShortDate(a.nextRenewal)} · <b>se reinicia en ${a.daysLeft}d</b></div>`
+          : '';
         let bodyHtml = '';
         if (a.type === 'TRAMOS' && ev.tier) {
-          if (ev.isUnlimited || !ev.nextTier) {
-            bodyHtml = `<div class="tier-wrap"><div class="tier-meta"><span>Tramo máximo activo</span><span>${mOrders.toLocaleString('en-US')} pedidos</span></div></div>`;
+          const planLbl = ev.tier.label ? `Plan ${ev.tier.label}` : 'Tramo actual';
+          if (ev.inOverage) {
+            const nextLbl = ev.nextTier && ev.nextTier.label ? `${ev.nextTier.label} (${fmtUsd(ev.nextTier.price, false)}/mes)` : (ev.nextTier ? `${fmtUsd(ev.nextTier.price, false)}/mes` : '');
+            bodyHtml = `<div class="tier-wrap">
+              <div class="tier-meta"><span><b>${usedOrders.toLocaleString('en-US')}</b> / ${ev.overageUntil.toLocaleString('en-US')} pedidos</span><span class="badge warn">Extras: +${fmtUsd(ev.extraCost, false)} (${ev.extraOrders} × $${ev.overagePerOrder})</span></div>
+              <div class="tier-bar"><div class="tier-fill warn" style="width:${ev.pct}%"></div></div>
+              <div class="tier-next" style="color:var(--amber);">Te faltan <b>${ev.remaining.toLocaleString('en-US')}</b> pedidos para convenir pasar a <b>${nextLbl}</b></div>
+            </div>`;
+          } else if (ev.isUnlimited || (!ev.nextTier && !ev.overagePerOrder)) {
+            bodyHtml = `<div class="tier-wrap"><div class="tier-meta"><span>${planLbl} (tramo máximo)</span><span>${usedOrders.toLocaleString('en-US')} pedidos</span></div></div>`;
           } else {
             const barCls = ev.pct >= 90 ? 'danger' : (ev.pct >= 75 ? 'warn' : 'ok');
             const badgeHtml = ev.pct >= 90
-              ? '<span class="badge bad">⚠️ Al borde del siguiente tramo</span>'
-              : (ev.pct >= 75 ? '<span class="badge warn">⚠️ Cerca de subir de tramo</span>' : '<span class="badge ok">Tramo actual</span>');
+              ? '<span class="badge bad">⚠️ Al borde del límite</span>'
+              : (ev.pct >= 75 ? '<span class="badge warn">⚠️ Cerca del límite</span>' : `<span class="badge ok">${planLbl}</span>`);
+            let nextText = '';
+            if (ev.overagePerOrder > 0) {
+              nextText = `Te faltan <b>${ev.remaining.toLocaleString('en-US')}</b> pedidos incluidos (luego +$${ev.overagePerOrder}/orden; conviene ${ev.nextTier ? ev.nextTier.label + ' ' + fmtUsd(ev.nextTier.price, false) : ''} desde ${ev.overageUntil.toLocaleString('en-US')})`;
+            } else if (ev.nextTier) {
+              const nLbl = ev.nextTier.label ? `${ev.nextTier.label} (${fmtUsd(ev.nextTier.price, false)}/mes)` : `${fmtUsd(ev.nextTier.price, false)}/mes`;
+              nextText = `Te faltan <b>${ev.remaining.toLocaleString('en-US')}</b> pedidos para subir a <b>${nLbl}</b>`;
+            }
             bodyHtml = `<div class="tier-wrap">
-              <div class="tier-meta"><span><b>${mOrders.toLocaleString('en-US')}</b> / ${Number(ev.tier.maxOrders).toLocaleString('en-US')} pedidos (${ev.pct}%)</span>${badgeHtml}</div>
+              <div class="tier-meta"><span><b>${usedOrders.toLocaleString('en-US')}</b> / ${Number(ev.tier.maxOrders).toLocaleString('en-US')} pedidos (${ev.pct}%)</span>${badgeHtml}</div>
               <div class="tier-bar"><div class="tier-fill ${barCls}" style="width:${ev.pct}%"></div></div>
-              <div class="tier-next" style="color:${ev.pct >= 75 ? 'var(--amber)' : 'var(--muted)'};">Te faltan <b>${ev.remaining.toLocaleString('en-US')}</b> pedidos para subir a <b>${fmtUsd(ev.nextTier.price, false)}/mes</b></div>
+              <div class="tier-next" style="color:${ev.pct >= 75 ? 'var(--amber)' : 'var(--muted)'};">${nextText}</div>
             </div>`;
           }
         } else {
@@ -1292,7 +1366,10 @@
         }
         return `<div class="card">
           <div class="app-card-head">
-            <div class="row-name" style="font-size:15px;color:var(--text);">${a.name}</div>
+            <div style="min-width:0;">
+              <div class="row-name" style="font-size:15px;color:var(--text);">${a.name}</div>
+              ${cycleNote}
+            </div>
             <div class="app-price">${fmtUsd(ev.price, false)}<small>/mes</small></div>
           </div>
           ${bodyHtml}
@@ -1326,6 +1403,7 @@
       document.getElementById('appFormTitle').textContent = existing ? 'Editar App' : 'Nueva App';
       document.getElementById('aId').value = existing ? existing.id : '';
       document.getElementById('aName').value = existing ? existing.name : '';
+      document.getElementById('aBillingDay').value = existing && existing.billingDay ? existing.billingDay : '';
       document.getElementById('aFixedPrice').value = existing ? existing.fixedPrice : '';
       const tList = document.getElementById('aTiersList');
       tList.innerHTML = '';
@@ -1347,6 +1425,7 @@
         id: document.getElementById('aId').value || '',
         name: name,
         type: appFormType,
+        billingDay: parseInt(document.getElementById('aBillingDay').value, 10) || 0,
         fixedPrice: parseFloat(document.getElementById('aFixedPrice').value) || 0,
         tiers: []
       };
@@ -2018,7 +2097,7 @@
       const mChargebacks = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.chargebacks || 0) : 0;
       const mRefunds = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.refunds || 0) : 0;
       const mEditors = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.editorsCost || 0) : 0;
-      const mApps = selectedMonthProduct === 'ALL' ? (calcTotalAppsCostForOrders(monthAllOrders) || Number(d.monthClosed.appsCost || 0)) : 0;
+      const mApps = selectedMonthProduct === 'ALL' ? (calcTotalAppsCostForOrders(monthAllOrders, isCurrM) || Number(d.monthClosed.appsCost || 0)) : 0;
       const mProfit = (baseMProfit + (addLive ? livePProfit : 0)) - (mChargebacks + mRefunds + mEditors + mApps);
       const mMargin = mSales > 0 ? (mProfit / mSales) * 100 : 0;
       const daysInMonthNum = d.monthClosed.daysInMonth || 31;
