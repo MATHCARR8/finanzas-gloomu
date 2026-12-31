@@ -421,6 +421,80 @@
     .country-pill.active { background: var(--text); color: #ffffff; border-color: var(--text); }
     .test-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
+    /* Simulador estilo hoja de cálculo (foto de referencia del usuario) */
+    .sim-sheet {
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--surface);
+      margin-bottom: 10px;
+    }
+    .sim-head-yellow {
+      background: #fef08a;
+      color: #1e293b;
+      font-size: 12px;
+      font-weight: 800;
+      font-style: italic;
+      text-align: center;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border-strong);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sim-head-pink {
+      background: #f4cccc;
+      color: #1e293b;
+      font-size: 12px;
+      font-weight: 800;
+      font-style: italic;
+      text-align: center;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border-strong);
+    }
+    .sim-reset-btn {
+      background: rgba(255, 255, 255, 0.78);
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      font-style: normal;
+      cursor: pointer;
+    }
+    .sim-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .sim-table td {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    .sim-table tr:last-child td { border-bottom: none; }
+    .sim-table tr.sim-row-pink td { background: #f9dede; }
+    .sim-input-cell {
+      width: 92px;
+      background: #cfe2f3;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      padding: 0 !important;
+    }
+    .sim-table tr.sim-row-pink td.sim-input-cell { background: #f4cccc; }
+    .sim-input-cell input {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: none;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      padding: 7px 4px;
+      outline: none;
+    }
+    .sim-unit { width: 32px; text-align: center; font-weight: 700; color: var(--muted); }
+    .sim-val { text-align: right; font-weight: 800; font-size: 13px; white-space: nowrap; }
+    .sim-grid-out { display: grid; grid-template-columns: 1fr; gap: 10px; }
+
     .lock-screen { display: none; min-height: 85vh; align-items: center; justify-content: center; }
     .lock-card { width: 100%; max-width: 350px; text-align: center; padding: 24px 18px; }
     .lock-card h2 { font-size: 20px; margin-bottom: 6px; color: var(--text); }
@@ -1239,7 +1313,7 @@
       document.getElementById('prodDetailBody').innerHTML = `
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <div class="section-title" style="margin:0;">Datos Base</div>
+            <div class="section-title" style="margin:0;">Datos Reales Guardados</div>
             <span class="badge ${cls}">${lbl}</span>
           </div>
           <div class="grid-3">
@@ -1249,7 +1323,7 @@
           </div>
         </div>
         <div class="card">
-          <div class="section-title">Breakeven y Objetivos (${p.targetMarginPct}%)</div>
+          <div class="section-title">Breakeven y Objetivos Reales (${p.targetMarginPct}%)</div>
           <table class="kpi-table"><thead><tr><th>Métrica</th><th>Breakeven</th><th>Objetivo</th></tr></thead><tbody>
             <tr><td><b>Costo por Adquisición</b></td><td><b>${fmtUsd(k.cppBe, false)}</b></td><td class="pos-txt">${fmtUsd(k.cppObj, false)}</td></tr>
             <tr><td><b>ROAS</b></td><td><b>${k.roasBe.toFixed(2)}x</b></td><td class="blue-txt">${k.roasObj.toFixed(2)}x</td></tr>
@@ -1259,7 +1333,105 @@
             <button class="btn-ghost" onclick='openNewTestForm(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Editar</button>
             <button class="btn-danger" onclick="removeTestProduct('${p.id}')">Eliminar</button>
           </div>
+        </div>
+
+        <!-- Simulador Rápido estilo planilla (sin modificar los datos reales) -->
+        <div class="tw-sec-head" style="margin-top:14px;">
+          <div class="tw-sec-title"><span>Simulador Rápido (pruebas sin guardar)</span></div>
+        </div>
+        <div class="sim-sheet">
+          <div class="sim-head-yellow">
+            <span>Rellena los números</span>
+            <button type="button" class="sim-reset-btn" onclick="resetProductSim(${p.aov},${p.feePct},${p.cogs},${p.fixed},${p.targetMarginPct},${p.cashbackPct})">↺ Restaurar reales</button>
+          </div>
+          <table class="sim-table">
+            <tbody>
+              <tr>
+                <td>Valor promedio pedido (Ticket)</td>
+                <td class="sim-input-cell"><input id="simAov" type="number" inputmode="decimal" step="0.01" value="${p.aov}" oninput="updateProductSim()" /></td>
+                <td class="sim-unit">$</td>
+              </tr>
+              <tr>
+                <td>Comisiones pasarela de pago</td>
+                <td class="sim-input-cell"><input id="simFee" type="number" inputmode="decimal" step="0.1" value="${p.feePct}" oninput="updateProductSim()" /></td>
+                <td class="sim-unit">%</td>
+              </tr>
+              <tr>
+                <td>Costo promedio pedido (envío incl.)</td>
+                <td class="sim-input-cell"><input id="simCogs" type="number" inputmode="decimal" step="0.01" value="${p.cogs}" oninput="updateProductSim()" /></td>
+                <td class="sim-unit">$</td>
+              </tr>
+              <tr class="sim-row-pink">
+                <td>Costo diario del negocio (por pedido)</td>
+                <td class="sim-input-cell"><input id="simFixed" type="number" inputmode="decimal" step="0.1" value="${p.fixed}" oninput="updateProductSim()" /></td>
+                <td class="sim-unit">$</td>
+              </tr>
+              <tr>
+                <td>Objetivo de Beneficio</td>
+                <td class="sim-input-cell"><input id="simMargin" type="number" inputmode="decimal" step="0.1" value="${p.targetMarginPct}" oninput="updateProductSim()" /></td>
+                <td class="sim-unit">%</td>
+              </tr>
+              <tr>
+                <td>Cashback en Anuncios</td>
+                <td class="sim-input-cell"><input id="simCb" type="number" inputmode="decimal" step="0.1" value="${p.cashbackPct}" oninput="updateProductSim()" /></td>
+                <td class="sim-unit">%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="sim-grid-out">
+          <div class="sim-sheet">
+            <div class="sim-head-pink">Breakeven (no beneficio, no pérdidas)</div>
+            <table class="sim-table">
+              <tbody>
+                <tr><td>Costo por Adquisición</td><td class="sim-val" id="simBeCpp">$0.00</td></tr>
+                <tr><td>ROAS</td><td class="sim-val" id="simBeRoas">0.00x</td></tr>
+                <tr><td>Costo por Adq. (c/ Cashback)</td><td class="sim-val blue-txt" id="simBeCppCb">$0.00</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="sim-sheet">
+            <div class="sim-head-pink">Objetivos</div>
+            <table class="sim-table">
+              <tbody>
+                <tr><td>Costo por Adquisición</td><td class="sim-val pos-txt" id="simObjCpp">$0.00</td></tr>
+                <tr><td>ROAS</td><td class="sim-val blue-txt" id="simObjRoas">0.00x</td></tr>
+                <tr><td>Beneficio Neto por Pedido</td><td class="sim-val pos-txt" id="simObjProfit">+$0.00</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>`;
+      updateProductSim();
+    }
+
+    function resetProductSim(aov, fee, cogs, fixed, margin, cb) {
+      document.getElementById('simAov').value = aov;
+      document.getElementById('simFee').value = fee;
+      document.getElementById('simCogs').value = cogs;
+      document.getElementById('simFixed').value = fixed;
+      document.getElementById('simMargin').value = margin;
+      document.getElementById('simCb').value = cb;
+      updateProductSim();
+    }
+
+    function updateProductSim() {
+      const aovEl = document.getElementById('simAov');
+      if (!aovEl) return;
+      const k = computeKpis({
+        aov: parseFloat(aovEl.value) || 0,
+        feePct: parseFloat(document.getElementById('simFee').value) || 0,
+        cogs: parseFloat(document.getElementById('simCogs').value) || 0,
+        fixed: parseFloat(document.getElementById('simFixed').value) || 0,
+        targetMarginPct: parseFloat(document.getElementById('simMargin').value) || 0,
+        cashbackPct: parseFloat(document.getElementById('simCb').value) || 0
+      });
+      document.getElementById('simBeCpp').textContent = fmtUsd(k.cppBe, false);
+      document.getElementById('simBeRoas').textContent = k.roasBe.toFixed(2) + 'x';
+      document.getElementById('simBeCppCb').textContent = fmtUsd(k.cppBeCb, false);
+      document.getElementById('simObjCpp').textContent = fmtUsd(k.cppObj, false);
+      document.getElementById('simObjRoas').textContent = k.roasObj.toFixed(2) + 'x';
+      document.getElementById('simObjProfit').textContent = '+' + fmtUsd(k.profitPerOrder, false);
     }
 
     function addDays(dateStr, delta) { const p = dateStr.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + delta)).toISOString().slice(0, 10); }
