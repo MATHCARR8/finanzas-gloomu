@@ -785,7 +785,7 @@
           <div class="grid-2">
             <div class="kpi"><div class="kpi-label" id="lblOrders">Pedidos</div><div class="kpi-val" id="kpiOrders">0</div><div class="kpi-sub" id="kpiAov">Ticket Promedio: $0.00</div></div>
             <div class="kpi"><div class="kpi-label" id="lblCogs">Costo de Producto</div><div class="kpi-val" id="kpiCogs">$0.00</div><div class="kpi-sub" id="kpiAvgCogs">Promedio: $0.00</div></div>
-            <div class="kpi"><div class="kpi-label" id="lblFees">Comisiones (7%)</div><div class="kpi-val" id="kpiFees">$0.00</div><div class="kpi-sub" id="kpiCbSub">Cashback: +$0.00</div></div>
+            <div class="kpi"><div class="kpi-label" id="lblFees">Comisiones Pasarela</div><div class="kpi-val" id="kpiFees">$0.00</div><div class="kpi-sub" id="kpiCbSub">Cashback: +$0.00</div></div>
             <div class="kpi"><div class="kpi-label">Costo por Adquisición</div><div class="kpi-val" id="kpiCpa">$0.00</div><div class="kpi-sub" id="kpiAdsSub">Anuncios: $0.00</div></div>
           </div>
 
@@ -807,7 +807,7 @@
             <div class="row-item"><span class="row-name">Revenue del Mes</span><b id="mSales">$0.00</b></div>
             <div class="row-item"><span class="row-name">Costo en Anuncios (Ads)</span><b id="mAds">$0.00</b></div>
             <div class="row-item"><span class="row-name">Costo de Producto (COGS)</span><b id="mCogs">$0.00</b></div>
-            <div class="row-item"><span class="row-name" id="mFeesLbl">Comisiones (7%)</span><b id="mFees">$0.00</b></div>
+            <div class="row-item"><span class="row-name" id="mFeesLbl">Comisiones Pasarela</span><b id="mFees">$0.00</b></div>
             <div class="row-item"><span class="row-name">Chargebacks</span><b id="mChargebacks">$0.00</b></div>
             <div class="row-item"><span class="row-name">Devoluciones</span><b id="mRefunds">$0.00</b></div>
             <div class="row-item"><span class="row-name">Editores</span><b id="mEditorsCost">$0.00</b></div>
@@ -2001,7 +2001,8 @@
       const manualAds = hasAutoAds ? 0 : (parseFloat(document.getElementById('manualAdsInput').value) || 0);
       const adSpend = hasAutoAds ? d.today.adSpend : manualAds;
       const sales = d.today.sales, cogs = d.today.cogs, orders = d.today.orders;
-      const fees = sales * d.feeRate, cashback = adSpend * d.cashbackRate;
+      const fees = (d.today.fees !== undefined && d.today.fees !== null) ? Number(d.today.fees) : (sales * d.feeRate);
+      const cashback = adSpend * d.cashbackRate;
       const profit = sales + cashback - (cogs + adSpend + fees);
       const margin = sales > 0 ? (profit / sales) * 100 : 0;
       const roas = adSpend > 0 ? (sales / adSpend) : 0;
@@ -2037,7 +2038,8 @@
       document.getElementById('kpiAov').textContent = 'Ticket Prom.: ' + fmtUsd(aov, false);
       document.getElementById('kpiCogs').textContent = fmtUsd(cogs, false);
       document.getElementById('kpiAvgCogs').textContent = 'Promedio: ' + fmtUsd(orders > 0 ? cogs / orders : 0, false);
-      document.getElementById('lblFees').textContent = `Comisiones (${Math.round(d.feeRate * 100)}%)`;
+      const feePctReal = sales > 0 ? (fees / sales) * 100 : 0;
+      document.getElementById('lblFees').textContent = sales > 0 ? `Comisiones (${feePctReal.toFixed(1)}%)` : 'Comisiones Pasarela';
       document.getElementById('kpiFees').textContent = fmtUsd(fees, false);
       document.getElementById('kpiCbSub').textContent = 'Cashback: +' + fmtUsd(cashback, false);
       document.getElementById('kpiCpa').textContent = fmtUsd(cpa, false);
@@ -2048,7 +2050,8 @@
       if (!d.products || d.products.length === 0) { pList.innerHTML = `<div class="row-item"><span class="row-meta">Sin pedidos en ${dayLabel}.</span></div>`; }
       else {
         pList.innerHTML = d.products.map(p => {
-          const pProfit = p.sales + p.adSpend * d.cashbackRate - (p.cogs + p.adSpend + p.sales * d.feeRate);
+          const pFees = (p.fees !== undefined && p.fees !== null) ? Number(p.fees) : (p.sales * d.feeRate);
+          const pProfit = p.sales + p.adSpend * d.cashbackRate - (p.cogs + p.adSpend + pFees);
           return `<div class="row-item"><div><div class="row-name">${p.name}</div><div class="row-meta">${p.orders} pedidos · Ventas ${fmtUsd(p.sales, false)} · COGS ${fmtUsd(p.cogs, false)}</div></div><div class="${pProfit >= 0 ? 'pos-txt' : 'neg-txt'}">${fmtUsd(pProfit, true)}</div></div>`;
         }).join('');
       }
@@ -2081,18 +2084,20 @@
       let baseMSales = d.monthClosed.sales;
       let baseMCogs = d.monthClosed.cogs || 0;
       let baseMAds = d.monthClosed.adSpend || 0;
+      let baseMFees = (d.monthClosed.fees !== undefined && d.monthClosed.fees !== null) ? Number(d.monthClosed.fees) : (baseMSales * d.feeRate);
       let baseMCashback = d.monthClosed.cashback || 0;
       let baseMProfit = d.monthClosed.profit;
       let baseMDays = d.monthClosed.daysCount;
       let baseDailyMap = Object.assign({}, d.monthClosed.dailyOrders || {});
-      let livePOrders = orders, livePSales = sales, livePCogs = cogs, livePCashback = cashback, livePProfit = profit, livePAds = adSpend;
+      let livePOrders = orders, livePSales = sales, livePCogs = cogs, livePFees = fees, livePCashback = cashback, livePProfit = profit, livePAds = adSpend;
 
       if (selectedMonthProduct !== 'ALL') {
-        const bp = byProdMap[selectedMonthProduct] || { orders: 0, sales: 0, cogs: 0, adSpend: 0, cashback: 0, profit: 0, daysCount: 0, dailyOrders: {} };
+        const bp = byProdMap[selectedMonthProduct] || { orders: 0, sales: 0, cogs: 0, adSpend: 0, fees: 0, cashback: 0, profit: 0, daysCount: 0, dailyOrders: {} };
         baseMOrders = bp.orders || 0;
         baseMSales = bp.sales || 0;
         baseMCogs = bp.cogs || 0;
         baseMAds = bp.adSpend || 0;
+        baseMFees = (bp.fees !== undefined && bp.fees !== null) ? Number(bp.fees) : (baseMSales * d.feeRate);
         baseMCashback = bp.cashback || 0;
         baseMProfit = bp.profit || 0;
         baseMDays = bp.daysCount || 0;
@@ -2102,9 +2107,10 @@
         livePSales = liveMatch ? liveMatch.sales : 0;
         livePCogs = liveMatch ? liveMatch.cogs : 0;
         livePAds = liveMatch ? liveMatch.adSpend : 0;
+        livePFees = liveMatch ? ((liveMatch.fees !== undefined && liveMatch.fees !== null) ? Number(liveMatch.fees) : (liveMatch.sales * d.feeRate)) : 0;
         livePCashback = livePAds * d.cashbackRate;
         livePProfit = liveMatch
-          ? (liveMatch.sales + livePCashback - (liveMatch.cogs + liveMatch.adSpend + liveMatch.sales * d.feeRate))
+          ? (liveMatch.sales + livePCashback - (liveMatch.cogs + liveMatch.adSpend + livePFees))
           : 0;
       }
 
@@ -2112,7 +2118,7 @@
       const mSales = baseMSales + (addLive ? livePSales : 0);
       const mCogs = baseMCogs + (addLive ? livePCogs : 0);
       const mAds = baseMAds + (addLive ? livePAds : 0);
-      const mFees = mSales * d.feeRate;
+      const mFees = baseMFees + (addLive ? livePFees : 0);
       const mCashback = baseMCashback + (addLive ? livePCashback : 0);
       const monthAllOrders = d.monthClosed.orders + (addLive ? orders : 0);
       const monthAllSales = d.monthClosed.sales + (addLive ? sales : 0);
@@ -2159,7 +2165,8 @@
       document.getElementById('mSales').textContent = fmtUsd(mSales, false);
       document.getElementById('mAds').textContent = fmtUsd(mAds, false);
       document.getElementById('mCogs').textContent = fmtUsd(mCogs, false);
-      document.getElementById('mFeesLbl').textContent = `Comisiones (${Math.round(d.feeRate * 100)}%)`;
+      const mFeePctReal = mSales > 0 ? (mFees / mSales) * 100 : 0;
+      document.getElementById('mFeesLbl').textContent = mSales > 0 ? `Comisiones (${mFeePctReal.toFixed(1)}%)` : 'Comisiones Pasarela';
       document.getElementById('mFees').textContent = fmtUsd(mFees, false);
       document.getElementById('mChargebacks').textContent = fmtUsd(mChargebacks, false);
       document.getElementById('mRefunds').textContent = fmtUsd(mRefunds, false);
