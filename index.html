@@ -761,8 +761,11 @@
             </div>
             <div class="row-item"><span class="row-name">Pedidos del Mes</span><b id="mOrders">0</b></div>
             <div class="row-item"><span class="row-name">Revenue del Mes</span><b id="mSales">$0.00</b></div>
+            <div class="row-item"><span class="row-name">Costo en Anuncios (Ads)</span><b id="mAds">$0.00</b></div>
+            <div class="row-item"><span class="row-name">Costo de Producto (COGS)</span><b id="mCogs">$0.00</b></div>
             <div class="row-item"><span class="row-name">Profit del Mes</span><b id="mProfit" class="pos-txt">$0.00</b></div>
             <div class="row-item"><span class="row-name">Margen del Mes</span><b id="mMargin">0.0%</b></div>
+            <div class="row-item"><span class="row-name">Proyección Revenue Mes</span><b id="mProjSales" class="blue-txt">$0.00</b></div>
             <div class="row-item"><span class="row-name">Proyección Profit Mes</span><b id="mProjProfit">$0.00</b></div>
           </div>
 
@@ -1687,21 +1690,26 @@
 
       let baseMOrders = d.monthClosed.orders;
       let baseMSales = d.monthClosed.sales;
+      let baseMCogs = d.monthClosed.cogs || 0;
+      let baseMAds = d.monthClosed.adSpend || 0;
       let baseMProfit = d.monthClosed.profit;
       let baseMDays = d.monthClosed.daysCount;
       let baseDailyMap = Object.assign({}, d.monthClosed.dailyOrders || {});
-      let livePOrders = orders, livePSales = sales, livePProfit = profit, livePAds = adSpend;
+      let livePOrders = orders, livePSales = sales, livePCogs = cogs, livePProfit = profit, livePAds = adSpend;
 
       if (selectedMonthProduct !== 'ALL') {
-        const bp = byProdMap[selectedMonthProduct] || { orders: 0, sales: 0, profit: 0, daysCount: 0, dailyOrders: {} };
+        const bp = byProdMap[selectedMonthProduct] || { orders: 0, sales: 0, cogs: 0, adSpend: 0, profit: 0, daysCount: 0, dailyOrders: {} };
         baseMOrders = bp.orders || 0;
         baseMSales = bp.sales || 0;
+        baseMCogs = bp.cogs || 0;
+        baseMAds = bp.adSpend || 0;
         baseMProfit = bp.profit || 0;
         baseMDays = bp.daysCount || 0;
         baseDailyMap = Object.assign({}, bp.dailyOrders || {});
         const liveMatch = (d.products || []).find((x) => x.name === selectedMonthProduct);
         livePOrders = liveMatch ? liveMatch.orders : 0;
         livePSales = liveMatch ? liveMatch.sales : 0;
+        livePCogs = liveMatch ? liveMatch.cogs : 0;
         livePAds = liveMatch ? liveMatch.adSpend : 0;
         livePProfit = liveMatch
           ? (liveMatch.sales + liveMatch.adSpend * d.cashbackRate - (liveMatch.cogs + liveMatch.adSpend + liveMatch.sales * d.feeRate))
@@ -1710,9 +1718,12 @@
 
       const mOrders = baseMOrders + (addLive ? livePOrders : 0);
       const mSales = baseMSales + (addLive ? livePSales : 0);
+      const mCogs = baseMCogs + (addLive ? livePCogs : 0);
+      const mAds = baseMAds + (addLive ? livePAds : 0);
       const mProfit = baseMProfit + (addLive ? livePProfit : 0);
       const mMargin = mSales > 0 ? (mProfit / mSales) * 100 : 0;
       const activeDays = baseMDays + (addLive && (livePOrders > 0 || livePAds > 0) ? 1 : 0);
+      const projSales = activeDays > 0 ? (mSales / activeDays) * d.monthClosed.daysInMonth : 0;
       const projProfit = activeDays > 0 ? (mProfit / activeDays) * d.monthClosed.daysInMonth : 0;
       const curMaxYm = (d.todayDate || '').slice(0, 7);
       const ym = d.monthClosed.yearMonth || curMaxYm;
@@ -1741,8 +1752,11 @@
       document.getElementById('monthTitle').textContent = `Mes ${d.monthClosed.label}${prodTag}`;
       document.getElementById('mOrders').textContent = mOrders.toLocaleString('en-US');
       document.getElementById('mSales').textContent = fmtUsd(mSales, false);
+      document.getElementById('mAds').textContent = fmtUsd(mAds, false);
+      document.getElementById('mCogs').textContent = fmtUsd(mCogs, false);
       const mProfitEl = document.getElementById('mProfit'); mProfitEl.textContent = fmtUsd(mProfit, true); mProfitEl.className = mProfit >= 0 ? 'pos-txt' : 'neg-txt';
       document.getElementById('mMargin').textContent = mMargin.toFixed(1) + '%';
+      document.getElementById('mProjSales').textContent = fmtUsd(projSales, false);
       document.getElementById('mProjProfit').textContent = fmtUsd(projProfit, true);
 
       // Calendario mensual de pedidos diarios (filtrado por producto si corresponde)
