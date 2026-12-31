@@ -1298,10 +1298,17 @@
       };
     }
 
-    function calcTotalAppsCostForOrders(monthOrders, useLiveCycles) {
+    function isAppRevenueMetric(app) {
+      return Boolean(app && (app.metric === 'REVENUE' || (Array.isArray(app.tiers) && app.tiers[0] && app.tiers[0].metric === 'REVENUE')));
+    }
+
+    function calcTotalAppsCostForOrders(monthOrders, useLiveCycles, monthSales) {
       return (savedApps || []).reduce((acc, a) => {
-        const cnt = (useLiveCycles && a.billingDay > 0 && typeof a.cycleOrders === 'number') ? a.cycleOrders : monthOrders;
-        return acc + evalAppForOrders(a, cnt).price;
+        const isRev = isAppRevenueMetric(a);
+        const val = isRev
+          ? ((useLiveCycles && a.billingDay > 0 && typeof a.cycleRevenue === 'number') ? a.cycleRevenue : Number(monthSales || 0))
+          : ((useLiveCycles && a.billingDay > 0 && typeof a.cycleOrders === 'number') ? a.cycleOrders : monthOrders);
+        return acc + evalAppForOrders(a, val).price;
       }, 0);
     }
 
@@ -1312,9 +1319,17 @@
       return (currentData.monthClosed.orders || 0) + (addLive ? (currentData.today.orders || 0) : 0);
     }
 
+    function getCurrentMonthSalesUsd() {
+      if (!currentData || !currentData.monthClosed) return 0;
+      const isCurrM = currentData.monthClosed.isCurrentMonth !== false;
+      const addLive = !currentData.isRange && isCurrM && currentData.isToday;
+      return (currentData.monthClosed.sales || 0) + (addLive ? (currentData.today.sales || 0) : 0);
+    }
+
     function renderSavedApps() {
       const mOrders = getCurrentMonthOrdersCount();
-      const totalCost = calcTotalAppsCostForOrders(mOrders, true);
+      const mSales = getCurrentMonthSalesUsd();
+      const totalCost = calcTotalAppsCostForOrders(mOrders, true, mSales);
       document.getElementById('appsTotalMonthly').textContent = fmtTwUsd(totalCost);
       document.getElementById('appsMonthOrders').textContent = mOrders.toLocaleString('en-US');
 
@@ -1325,9 +1340,12 @@
       }
 
       box.innerHTML = savedApps.map((a) => {
-        const hasCycle = a.billingDay > 0 && typeof a.cycleOrders === 'number';
-        const usedOrders = hasCycle ? a.cycleOrders : mOrders;
-        const ev = evalAppForOrders(a, usedOrders);
+        const isRev = isAppRevenueMetric(a);
+        const hasCycle = a.billingDay > 0 && (isRev ? typeof a.cycleRevenue === 'number' : typeof a.cycleOrders === 'number');
+        const usedVal = isRev ? (hasCycle ? a.cycleRevenue : mSales) : (hasCycle ? a.cycleOrders : mOrders);
+        const ev = evalAppForOrders(a, usedVal);
+        const fmtVal = (v) => isRev ? fmtUsd(v, false) : Number(v || 0).toLocaleString('en-US');
+        const unitLbl = isRev ? 'en ventas' : 'pedidos';
         const cycleNote = hasCycle
           ? `<div class="row-meta" style="margin-top:3px;">Ciclo: ${fmtShortDate(a.cycleStart)} → ${fmtShortDate(a.nextRenewal)} · <b>se reinicia en ${a.daysLeft}d</b></div>`
           : '';
@@ -1337,12 +1355,12 @@
           if (ev.inOverage) {
             const nextLbl = ev.nextTier && ev.nextTier.label ? `${ev.nextTier.label} (${fmtUsd(ev.nextTier.price, false)}/mes)` : (ev.nextTier ? `${fmtUsd(ev.nextTier.price, false)}/mes` : '');
             bodyHtml = `<div class="tier-wrap">
-              <div class="tier-meta"><span><b>${usedOrders.toLocaleString('en-US')}</b> / ${ev.overageUntil.toLocaleString('en-US')} pedidos</span><span class="badge warn">Extras: +${fmtUsd(ev.extraCost, false)} (${ev.extraOrders} × $${ev.overagePerOrder})</span></div>
+              <div class="tier-meta"><span><b>${fmtVal(usedVal)}</b> / ${fmtVal(ev.overageUntil)} ${unitLbl}</span><span class="badge warn">Extras: +${fmtUsd(ev.extraCost, false)} (${ev.extraOrders} × $${ev.overagePerOrder})</span></div>
               <div class="tier-bar"><div class="tier-fill warn" style="width:${ev.pct}%"></div></div>
-              <div class="tier-next" style="color:var(--amber);">Te faltan <b>${ev.remaining.toLocaleString('en-US')}</b> pedidos para convenir pasar a <b>${nextLbl}</b></div>
+              <div class="tier-next" style="color:var(--amber);">Te faltan <b>${fmtVal(ev.remaining)}</b> ${unitLbl} para convenir pasar a <b>${nextLbl}</b></div>
             </div>`;
           } else if (ev.isUnlimited || (!ev.nextTier && !ev.overagePerOrder)) {
-            bodyHtml = `<div class="tier-wrap"><div class="tier-meta"><span>${planLbl} (tramo máximo)</span><span>${usedOrders.toLocaleString('en-US')} pedidos</span></div></div>`;
+            bodyHtml = `<div class="tier-wrap"><div class="tier-meta"><span>${planLbl} (tramo máximo)</span><span>${fmtVal(usedVal)} ${unitLbl}</span></div></div>`;
           } else {
             const barCls = ev.pct >= 90 ? 'danger' : (ev.pct >= 75 ? 'warn' : 'ok');
             const badgeHtml = ev.pct >= 90
@@ -1350,13 +1368,13 @@
               : (ev.pct >= 75 ? '<span class="badge warn">⚠️ Cerca del límite</span>' : `<span class="badge ok">${planLbl}</span>`);
             let nextText = '';
             if (ev.overagePerOrder > 0) {
-              nextText = `Te faltan <b>${ev.remaining.toLocaleString('en-US')}</b> pedidos incluidos (luego +$${ev.overagePerOrder}/orden; conviene ${ev.nextTier ? ev.nextTier.label + ' ' + fmtUsd(ev.nextTier.price, false) : ''} desde ${ev.overageUntil.toLocaleString('en-US')})`;
+              nextText = `Te faltan <b>${fmtVal(ev.remaining)}</b> ${unitLbl} incluidos (luego +$${ev.overagePerOrder}/orden; conviene ${ev.nextTier ? ev.nextTier.label + ' ' + fmtUsd(ev.nextTier.price, false) : ''} desde ${fmtVal(ev.overageUntil)})`;
             } else if (ev.nextTier) {
               const nLbl = ev.nextTier.label ? `${ev.nextTier.label} (${fmtUsd(ev.nextTier.price, false)}/mes)` : `${fmtUsd(ev.nextTier.price, false)}/mes`;
-              nextText = `Te faltan <b>${ev.remaining.toLocaleString('en-US')}</b> pedidos para subir a <b>${nLbl}</b>`;
+              nextText = `Te faltan <b>${fmtVal(ev.remaining)}</b> ${unitLbl} para subir a <b>${nLbl}</b>`;
             }
             bodyHtml = `<div class="tier-wrap">
-              <div class="tier-meta"><span><b>${usedOrders.toLocaleString('en-US')}</b> / ${Number(ev.tier.maxOrders).toLocaleString('en-US')} pedidos (${ev.pct}%)</span>${badgeHtml}</div>
+              <div class="tier-meta"><span><b>${fmtVal(usedVal)}</b> / ${fmtVal(ev.tier.maxOrders)} ${unitLbl} (${ev.pct}%)</span>${badgeHtml}</div>
               <div class="tier-bar"><div class="tier-fill ${barCls}" style="width:${ev.pct}%"></div></div>
               <div class="tier-next" style="color:${ev.pct >= 75 ? 'var(--amber)' : 'var(--muted)'};">${nextText}</div>
             </div>`;
@@ -2094,10 +2112,11 @@
       const mFees = mSales * d.feeRate;
       const mCashback = baseMCashback + (addLive ? livePCashback : 0);
       const monthAllOrders = d.monthClosed.orders + (addLive ? orders : 0);
+      const monthAllSales = d.monthClosed.sales + (addLive ? sales : 0);
       const mChargebacks = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.chargebacks || 0) : 0;
       const mRefunds = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.refunds || 0) : 0;
       const mEditors = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.editorsCost || 0) : 0;
-      const mApps = selectedMonthProduct === 'ALL' ? (calcTotalAppsCostForOrders(monthAllOrders, isCurrM) || Number(d.monthClosed.appsCost || 0)) : 0;
+      const mApps = selectedMonthProduct === 'ALL' ? (calcTotalAppsCostForOrders(monthAllOrders, isCurrM, monthAllSales) || Number(d.monthClosed.appsCost || 0)) : 0;
       const mProfit = (baseMProfit + (addLive ? livePProfit : 0)) - (mChargebacks + mRefunds + mEditors + mApps);
       const mMargin = mSales > 0 ? (mProfit / mSales) * 100 : 0;
       const daysInMonthNum = d.monthClosed.daysInMonth || 31;
