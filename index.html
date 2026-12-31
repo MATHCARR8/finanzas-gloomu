@@ -290,6 +290,34 @@
     .cal-val.zero { color: #cbd5e1; font-weight: 600; }
 
     .month-picker-bar { display: grid; grid-template-columns: 34px 1fr 34px; gap: 6px; align-items: center; margin-bottom: 10px; }
+    .proj-box {
+      margin-top: 12px;
+      padding: 11px 12px;
+      background: var(--bg);
+      border: 1px dashed var(--border-strong);
+      border-radius: 11px;
+    }
+    .proj-box-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .proj-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .proj-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .proj-item small { display: block; font-size: 10px; color: var(--muted); font-weight: 600; }
+    .proj-item b { display: block; font-size: 15px; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .month-input {
       width: 100%;
       background: var(--bg);
@@ -767,8 +795,13 @@
             <div class="row-item"><span class="row-name">Cashback Ads</span><b id="mCashback" class="blue-txt">+$0.00</b></div>
             <div class="row-item"><span class="row-name">Profit del Mes</span><b id="mProfit" class="pos-txt">$0.00</b></div>
             <div class="row-item"><span class="row-name">Margen del Mes</span><b id="mMargin">0.0%</b></div>
-            <div class="row-item"><span class="row-name">Proyección Revenue Mes</span><b id="mProjSales" class="blue-txt">$0.00</b></div>
-            <div class="row-item"><span class="row-name">Proyección Profit Mes</span><b id="mProjProfit">$0.00</b></div>
+            <div class="proj-box">
+              <div class="proj-box-title">📈 Proyección Cierre de Mes</div>
+              <div class="proj-grid">
+                <div class="proj-item"><small>Revenue Estimado</small><b id="mProjSales" class="blue-txt">$0.00</b></div>
+                <div class="proj-item"><small>Profit Estimado</small><b id="mProjProfit" class="pos-txt">$0.00</b></div>
+              </div>
+            </div>
           </div>
 
           <div class="card">
@@ -1771,7 +1804,9 @@
       const mProfitEl = document.getElementById('mProfit'); mProfitEl.textContent = fmtUsd(mProfit, true); mProfitEl.className = mProfit >= 0 ? 'pos-txt' : 'neg-txt';
       document.getElementById('mMargin').textContent = mMargin.toFixed(1) + '%';
       document.getElementById('mProjSales').textContent = fmtUsd(projSales, false);
-      document.getElementById('mProjProfit').textContent = fmtUsd(projProfit, true);
+      const mProjProEl = document.getElementById('mProjProfit');
+      mProjProEl.textContent = fmtUsd(projProfit, true);
+      mProjProEl.className = projProfit >= 0 ? 'pos-txt' : 'neg-txt';
 
       // Calendario mensual de pedidos diarios (filtrado por producto si corresponde)
       const calGrid = document.getElementById('monthCalGrid');
