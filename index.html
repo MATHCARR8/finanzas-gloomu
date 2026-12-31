@@ -1299,7 +1299,8 @@
     }
 
     function isAppRevenueMetric(app) {
-      return Boolean(app && (app.metric === 'REVENUE' || (Array.isArray(app.tiers) && app.tiers[0] && app.tiers[0].metric === 'REVENUE')));
+      const m = app && (app.metric || (Array.isArray(app.tiers) && app.tiers[0] && app.tiers[0].metric));
+      return m === 'REVENUE' || m === 'KACHING_ADD_REV';
     }
 
     function calcTotalAppsCostForOrders(monthOrders, useLiveCycles, monthSales) {
@@ -1345,7 +1346,9 @@
         const usedVal = isRev ? (hasCycle ? a.cycleRevenue : mSales) : (hasCycle ? a.cycleOrders : mOrders);
         const ev = evalAppForOrders(a, usedVal);
         const fmtVal = (v) => isRev ? fmtUsd(v, false) : Number(v || 0).toLocaleString('en-US');
-        const unitLbl = isRev ? 'en ventas' : 'pedidos';
+        const unitLbl = (a.metric === 'KACHING_ADD_REV' || (Array.isArray(a.tiers) && a.tiers[0] && a.tiers[0].metric === 'KACHING_ADD_REV'))
+          ? 'rev. adicional'
+          : (isRev ? 'en ventas' : 'pedidos');
         const cycleNote = hasCycle
           ? `<div class="row-meta" style="margin-top:3px;">Ciclo: ${fmtShortDate(a.cycleStart)} → ${fmtShortDate(a.nextRenewal)} · <b>se reinicia en ${a.daysLeft}d</b></div>`
           : '';
