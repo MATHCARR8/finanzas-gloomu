@@ -2167,22 +2167,30 @@
       document.getElementById('monthTitle').textContent = `Mes ${d.monthClosed.label}${prodTag}`;
       document.getElementById('mOrders').textContent = mOrders.toLocaleString('en-US');
       document.getElementById('mSales').textContent = fmtUsd(mSales, false);
-      document.getElementById('mAds').textContent = fmtUsd(mAds, false);
-      document.getElementById('mCogs').textContent = fmtUsd(mCogs, false);
+      const setMonthCostEl = (elId, val) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const v = Number(val || 0);
+        if (v > 0.004) {
+          el.textContent = '-' + fmtUsd(v, false);
+          el.className = 'neg-txt';
+        } else if (v < -0.004) {
+          el.textContent = '+' + fmtUsd(Math.abs(v), false);
+          el.className = 'pos-txt';
+        } else {
+          el.textContent = '$0.00';
+          el.className = '';
+        }
+      };
+      setMonthCostEl('mAds', mAds);
+      setMonthCostEl('mCogs', mCogs);
       const mFeePctReal = mSales > 0 ? (mFees / mSales) * 100 : 0;
       document.getElementById('mFeesLbl').textContent = mSales > 0 ? `Comisiones (${mFeePctReal.toFixed(1)}%)` : 'Comisiones Pasarela';
-      document.getElementById('mFees').textContent = fmtUsd(mFees, false);
-      const mCbEl = document.getElementById('mChargebacks');
-      if (mChargebacks < 0) {
-        mCbEl.textContent = '+' + fmtUsd(Math.abs(mChargebacks), false);
-        mCbEl.className = 'pos-txt';
-      } else {
-        mCbEl.textContent = fmtUsd(mChargebacks, false);
-        mCbEl.className = '';
-      }
-      document.getElementById('mRefunds').textContent = fmtUsd(mRefunds, false);
-      document.getElementById('mEditorsCost').textContent = fmtUsd(mEditors, false);
-      document.getElementById('mAppsCost').textContent = fmtUsd(mApps, false);
+      setMonthCostEl('mFees', mFees);
+      setMonthCostEl('mChargebacks', mChargebacks);
+      setMonthCostEl('mRefunds', mRefunds);
+      setMonthCostEl('mEditorsCost', mEditors);
+      setMonthCostEl('mAppsCost', mApps);
       document.getElementById('mCashback').textContent = '+' + fmtUsd(mCashback, false);
       const mProfitEl = document.getElementById('mProfit'); mProfitEl.textContent = fmtUsd(mProfit, true); mProfitEl.className = mProfit >= 0 ? 'pos-txt' : 'neg-txt';
       document.getElementById('mMargin').textContent = mMargin.toFixed(1) + '%';
