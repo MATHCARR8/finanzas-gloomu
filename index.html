@@ -856,6 +856,10 @@
               <b id="recTotalProfit" class="pos-txt">$0.00</b>
             </div>
             <div class="row-item">
+              <span class="row-name">Chargebacks y Devoluciones</span>
+              <b id="recTotalLosses" class="neg-txt">-$0.00</b>
+            </div>
+            <div class="row-item">
               <span class="row-name">Cashback Acumulado (desde Dic)</span>
               <b id="recTotalCashback" class="blue-txt">+$0.00</b>
             </div>
@@ -2216,6 +2220,9 @@
       const recProEl = document.getElementById('recTotalProfit');
       recProEl.textContent = fmtUsd(rec.totalProfit || 0, true);
       recProEl.className = Number(rec.totalProfit || 0) >= 0 ? 'pos-txt' : 'neg-txt';
+      const recLosses = Number(rec.totalChargebacks || 0) + Number(rec.totalRefunds || 0);
+      const recLossEl = document.getElementById('recTotalLosses');
+      if (recLossEl) recLossEl.textContent = '-' + fmtUsd(recLosses, false);
       document.getElementById('recTotalCashback').textContent = '+' + fmtUsd(rec.totalCashback || 0, false);
 
       document.getElementById('statusBar').textContent = `Última actualización: ${d.nyTime} hora NY`;
