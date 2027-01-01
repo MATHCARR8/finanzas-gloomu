@@ -2129,7 +2129,14 @@
       const mChargebacks = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.chargebacks || 0) : 0;
       const mRefunds = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.refunds || 0) : 0;
       const mEditors = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.editorsCost || 0) : 0;
-      const mApps = selectedMonthProduct === 'ALL' ? (calcTotalAppsCostForOrders(monthAllOrders, isCurrM, monthAllSales) || Number(d.monthClosed.appsCost || 0)) : 0;
+      const ymForApps = d.monthClosed.yearMonth || (d.todayDate || '').slice(0, 7);
+      const mApps = selectedMonthProduct === 'ALL'
+        ? (ymForApps < '2026-03'
+            ? 0
+            : (isCurrM
+                ? (calcTotalAppsCostForOrders(monthAllOrders, true, monthAllSales) || Number(d.monthClosed.appsCost || 0))
+                : 245))
+        : 0;
       const mVarProfit = baseMProfit + (addLive ? livePProfit : 0);
       const mProfit = mVarProfit - (mChargebacks + mRefunds + mEditors + mApps);
       const mMargin = mSales > 0 ? (mProfit / mSales) * 100 : 0;
