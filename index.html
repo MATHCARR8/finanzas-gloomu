@@ -2172,7 +2172,14 @@
       const mFeePctReal = mSales > 0 ? (mFees / mSales) * 100 : 0;
       document.getElementById('mFeesLbl').textContent = mSales > 0 ? `Comisiones (${mFeePctReal.toFixed(1)}%)` : 'Comisiones Pasarela';
       document.getElementById('mFees').textContent = fmtUsd(mFees, false);
-      document.getElementById('mChargebacks').textContent = fmtUsd(mChargebacks, false);
+      const mCbEl = document.getElementById('mChargebacks');
+      if (mChargebacks < 0) {
+        mCbEl.textContent = '+' + fmtUsd(Math.abs(mChargebacks), false);
+        mCbEl.className = 'pos-txt';
+      } else {
+        mCbEl.textContent = fmtUsd(mChargebacks, false);
+        mCbEl.className = '';
+      }
       document.getElementById('mRefunds').textContent = fmtUsd(mRefunds, false);
       document.getElementById('mEditorsCost').textContent = fmtUsd(mEditors, false);
       document.getElementById('mAppsCost').textContent = fmtUsd(mApps, false);
