@@ -2130,14 +2130,16 @@
       const mRefunds = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.refunds || 0) : 0;
       const mEditors = selectedMonthProduct === 'ALL' ? Number(d.monthClosed.editorsCost || 0) : 0;
       const mApps = selectedMonthProduct === 'ALL' ? (calcTotalAppsCostForOrders(monthAllOrders, isCurrM, monthAllSales) || Number(d.monthClosed.appsCost || 0)) : 0;
-      const mProfit = (baseMProfit + (addLive ? livePProfit : 0)) - (mChargebacks + mRefunds + mEditors + mApps);
+      const mVarProfit = baseMProfit + (addLive ? livePProfit : 0);
+      const mProfit = mVarProfit - (mChargebacks + mRefunds + mEditors + mApps);
       const mMargin = mSales > 0 ? (mProfit / mSales) * 100 : 0;
       const daysInMonthNum = d.monthClosed.daysInMonth || 31;
       const elapsedDays = isCurrM
         ? Math.max(1, d.monthClosed.todayDayNum || parseInt((d.todayDate || '').slice(8, 10), 10) || 1)
         : daysInMonthNum;
       const projSales = elapsedDays > 0 ? (mSales / elapsedDays) * daysInMonthNum : 0;
-      const projProfit = elapsedDays > 0 ? (mProfit / elapsedDays) * daysInMonthNum : 0;
+      const projVarProfit = elapsedDays > 0 ? (mVarProfit / elapsedDays) * daysInMonthNum : 0;
+      const projProfit = projVarProfit - (mChargebacks + mRefunds + mEditors + mApps);
       const projBoxEl = document.getElementById('projBox');
       if (projBoxEl) projBoxEl.style.display = isCurrM ? 'block' : 'none';
       const curMaxYm = (d.todayDate || '').slice(0, 7);
