@@ -1546,7 +1546,7 @@
       document.getElementById('tAov').value = existing ? existing.aov : 54;
       document.getElementById('tCogs').value = existing ? existing.cogs : 22;
       document.getElementById('tMargin').value = existing ? existing.targetMarginPct : 20;
-      document.getElementById('tFee').value = existing ? existing.feePct : (currentData ? Math.round(currentData.feeRate * 100) : 7);
+      document.getElementById('tFee').value = existing ? existing.feePct : (currentData ? Number((currentData.feeRate * 100).toFixed(1)) : 6.5);
       document.getElementById('tCb').value = existing ? existing.cashbackPct : (currentData ? Number((currentData.cashbackRate * 100).toFixed(1)) : 1.5);
       document.getElementById('advBox').style.display = 'none';
       updateCalcPreview();
