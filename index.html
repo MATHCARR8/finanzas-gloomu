@@ -568,9 +568,17 @@
       padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
       z-index: 50;
     }
-    .bottom-nav-inner { max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .nav-btn { background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 11px; padding: 10px 6px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; }
+    .bottom-nav-inner { max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .nav-btn { background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 11px; padding: 10px 4px; font-size: 11px; font-weight: 700; cursor: pointer; text-align: center; white-space: nowrap; }
     .nav-btn.active { background: var(--text); border-color: var(--text); color: #ffffff; }
+    .audit-banner { display:none; background: var(--red-bg); border: 1px solid #fecdd3; color: #9f1239; border-radius: 12px; padding: 10px 12px; font-size: 12px; font-weight: 600; margin-bottom: 12px; cursor: pointer; align-items: center; justify-content: space-between; gap: 8px; }
+    .audit-banner.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .audit-week-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; margin-bottom: 9px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; box-shadow: var(--shadow-sm); }
+    .audit-week-card:active { transform: scale(0.99); }
+    .audit-err-card { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--red); border-radius: 12px; padding: 12px 13px; margin-bottom: 9px; box-shadow: var(--shadow-sm); }
+    .audit-err-card.resolved { border-left-color: var(--green); opacity: 0.72; }
+    .credit-alert-box { background: var(--red-bg); border: 1px solid #fecdd3; color: #9f1239; border-radius: 10px; padding: 10px 12px; font-size: 12px; font-weight: 600; margin-top: 10px; line-height: 1.4; }
+    .credit-ok-box { background: var(--green-bg); border: 1px solid #a7f3d0; color: #065f46; border-radius: 10px; padding: 10px 12px; font-size: 12px; font-weight: 600; margin-top: 10px; line-height: 1.4; }
 
     /* Apps & Tier Progress Bars */
     .app-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
@@ -675,6 +683,7 @@
 
         <div id="content" style="display:none;">
           <div id="warningBox" class="warning-box"></div>
+          <div id="auditSummaryBanner" class="audit-banner" onclick="switchView('audit')"></div>
 
           <!-- SECCIÓN PINS (FORMATO TRIPLE WHALE) -->
           <div class="tw-sec-head">
@@ -980,6 +989,78 @@
           <button class="btn-primary" id="btnSaveTest" onclick="saveCurrentTestProduct()">Guardar Producto</button>
         </div>
       </div>
+
+      <!-- VISTA 4: AUDITORÍA SEMANAL + CRÉDITO CHINOS -->
+      <div id="viewAudit" style="display:none;">
+        <div class="tw-header">
+          <div class="tw-title-wrap">
+            <div class="tw-title-text"><h1>Auditoría Chinos</h1><div class="tw-sub">Crédito en Shipmetrend y control semanal de cobros</div></div>
+          </div>
+          <button class="btn-refresh" style="background:var(--text);color:#fff;border-color:var(--text);" onclick="openNewCreditForm()">+ Pago</button>
+        </div>
+
+        <div class="card" id="creditCard">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <div class="kpi-label">Crédito Estimado (Chinos)</div>
+              <div class="pin-val" id="creditBalanceVal" style="font-size:28px;margin-top:4px;">US$0.00</div>
+              <div class="kpi-sub" id="creditAnchorSub">Sin saldo registrado</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="kpi-label">Días Restantes</div>
+              <div style="font-size:22px;font-weight:800;margin-top:4px;" id="creditDaysLeft">—</div>
+              <div class="kpi-sub" id="creditBurnSub">Gasto: —/día</div>
+            </div>
+          </div>
+          <div id="creditAlertContainer"></div>
+          <button class="adv-toggle" type="button" style="margin-top:10px;margin-bottom:0;" onclick="toggleCreditHistory()">▾ Ver historial de pagos / ajustes</button>
+          <div id="creditHistoryBox" style="display:none;margin-top:8px;"></div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 2px 8px;">
+          <div class="section-title" style="margin:0;">Auditoría Semanal (Shipmetrend)</div>
+          <div class="kpi-sub" id="auditCountSub" style="margin:0;">0 semanas</div>
+        </div>
+        <div id="auditsList"></div>
+      </div>
+
+      <!-- DETALLE DE AUDITORÍA SEMANAL -->
+      <div id="viewAuditDetail" style="display:none;">
+        <div class="tw-header">
+          <div class="tw-title-wrap">
+            <div class="tw-title-text"><h1 id="auditDetailTitle">Semana</h1><div class="tw-sub" id="auditDetailSub">Detalle de auditoría</div></div>
+          </div>
+          <button class="btn-refresh" onclick="switchView('audit')">← Volver</button>
+        </div>
+        <div id="auditDetailBody"></div>
+      </div>
+
+      <!-- REGISTRAR PAGO / AJUSTE DE CRÉDITO CHINOS -->
+      <div id="viewNewCredit" style="display:none;">
+        <div class="tw-header">
+          <div class="tw-title-wrap">
+            <div class="tw-title-text"><h1>Crédito Chinos</h1><div class="tw-sub">Registra un pago enviado o ajusta tu saldo exacto</div></div>
+          </div>
+          <button class="btn-refresh" onclick="switchView('audit')">✕ Cerrar</button>
+        </div>
+        <div class="card">
+          <div class="field">
+            <label>Tipo de Movimiento</label>
+            <div class="country-pills" style="margin-bottom:0;">
+              <button type="button" id="cTypeRecarga" class="country-pill active" onclick="setCreditFormType('RECARGA')">+ Pago / Recarga</button>
+              <button type="button" id="cTypeAjuste" class="country-pill" onclick="setCreditFormType('AJUSTE')">⚖️ Ajustar Saldo Real</button>
+            </div>
+            <div class="kpi-sub" id="cTypeHint" style="margin-top:6px;">Suma dinero que acabas de enviarles (ej. US$1,000) a tu crédito actual.</div>
+          </div>
+          <div class="grid-2" style="margin-bottom:0;">
+            <div class="field"><label>Monto (USD)</label><input id="cAmount" type="number" inputmode="decimal" step="0.01" placeholder="Ej. 1000" /></div>
+            <div class="field"><label>Fecha</label><input id="cDate" type="date" /></div>
+          </div>
+          <div class="field"><label>Nota (opcional)</label><input id="cNote" type="text" placeholder="Ej. Transferencia PayPal / Wise crédito" /></div>
+          <div class="field"><label>Avisarme si baja de (USD)</label><input id="cThreshold" type="number" inputmode="decimal" step="10" value="200" /></div>
+          <button class="btn-primary" id="btnSaveCredit" onclick="saveCreditEntry()">Guardar Movimiento</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1008,13 +1089,14 @@
       <button class="nav-btn active" id="navDash" onclick="switchView('dash')">📊 Summary</button>
       <button class="nav-btn" id="navTests" onclick="switchView('tests')">📦 Productos</button>
       <button class="nav-btn" id="navApps" onclick="switchView('apps')">🧩 Apps</button>
+      <button class="nav-btn" id="navAudit" onclick="switchView('audit')">🛡️ Auditoría</button>
     </div>
   </div>
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzslq0pmYXe31qMdj3WhtfJ6V8ZqWNpBrQ5n9cFYiwWSalabmpQsS-d0i8MWgzuzaY_/exec";
     let dashboardKey = "";
-    let currentData = null, selectedStart = null, selectedEnd = null, selectedMonth = null, nyTodayDate = null, savedTests = [], savedApps = [];
+    let currentData = null, selectedStart = null, selectedEnd = null, selectedMonth = null, nyTodayDate = null, savedTests = [], savedApps = [], savedAudits = [], supplierCredit = null, currentAuditId = null, creditFormType = 'RECARGA';
 
     function bytesToB64Url(buf) {
       const bytes = new Uint8Array(buf);
@@ -1226,12 +1308,278 @@
       document.getElementById('viewNewTest').style.display = name === 'new' ? 'block' : 'none';
       document.getElementById('viewApps').style.display = name === 'apps' ? 'block' : 'none';
       document.getElementById('viewNewApp').style.display = name === 'newApp' ? 'block' : 'none';
+      document.getElementById('viewAudit').style.display = name === 'audit' ? 'block' : 'none';
+      document.getElementById('viewAuditDetail').style.display = name === 'auditDetail' ? 'block' : 'none';
+      document.getElementById('viewNewCredit').style.display = name === 'newCredit' ? 'block' : 'none';
       document.getElementById('navDash').className = 'nav-btn' + (name === 'dash' ? ' active' : '');
       document.getElementById('navTests').className = 'nav-btn' + (name === 'tests' || name === 'detail' || name === 'new' ? ' active' : '');
       document.getElementById('navApps').className = 'nav-btn' + (name === 'apps' || name === 'newApp' ? ' active' : '');
+      document.getElementById('navAudit').className = 'nav-btn' + (name === 'audit' || name === 'auditDetail' || name === 'newCredit' ? ' active' : '');
       if (name === 'tests') renderSavedTests();
       if (name === 'apps') renderSavedApps();
+      if (name === 'audit') renderAuditView();
       window.scrollTo(0, 0);
+    }
+
+    function renderAuditSummaryBanner() {
+      const el = document.getElementById('auditSummaryBanner');
+      if (!el) return;
+      const unresolvedTotal = (savedAudits || []).reduce((acc, a) => acc + Number(a.unresolvedCount || 0), 0);
+      const lowCredit = Boolean(supplierCredit && supplierCredit.configured && supplierCredit.lowBalanceAlert);
+      if (!lowCredit && unresolvedTotal === 0) {
+        el.style.display = 'none';
+        return;
+      }
+      const parts = [];
+      if (lowCredit) {
+        const dTxt = supplierCredit.daysLeft !== null ? ` (~${supplierCredit.daysLeft} días)` : '';
+        parts.push(`Crédito chinos bajo: ${fmtTwUsd(supplierCredit.estimatedBalance)}${dTxt}`);
+      }
+      if (unresolvedTotal > 0) {
+        parts.push(`${unresolvedTotal} ${unresolvedTotal === 1 ? 'error de cobro' : 'errores de cobro'} sin revisar`);
+      }
+      el.className = 'audit-banner' + (lowCredit ? '' : ' warn');
+      el.innerHTML = `<span>⚠️ ${parts.join(' · ')}</span><span style="white-space:nowrap;">Ver →</span>`;
+      el.style.display = 'flex';
+    }
+
+    function toggleCreditHistory() {
+      const box = document.getElementById('creditHistoryBox');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function renderAuditView() {
+      // 1. Saldo con Chinos
+      const cr = supplierCredit;
+      const balEl = document.getElementById('creditBalanceVal');
+      const anchorEl = document.getElementById('creditAnchorSub');
+      const daysEl = document.getElementById('creditDaysLeft');
+      const burnEl = document.getElementById('creditBurnSub');
+      const alertEl = document.getElementById('creditAlertContainer');
+      const histEl = document.getElementById('creditHistoryBox');
+
+      if (!cr || !cr.configured) {
+        balEl.textContent = 'US$0.00';
+        balEl.style.color = 'var(--muted)';
+        anchorEl.textContent = 'Toca "+ Pago" para registrar tu saldo o envío actual.';
+        daysEl.textContent = '—';
+        daysEl.style.color = 'var(--muted)';
+        burnEl.textContent = 'Gasto: —/día';
+        alertEl.innerHTML = '';
+        histEl.innerHTML = '<div class="kpi-sub">Sin movimientos registrados todavía.</div>';
+      } else {
+        balEl.textContent = fmtTwUsd(cr.estimatedBalance);
+        balEl.style.color = cr.lowBalanceAlert ? 'var(--red)' : 'var(--green)';
+        const spentTxt = cr.spentSinceAnchor > 0 ? ` · Descontado: -${fmtUsd(cr.spentSinceAnchor, false)}` : '';
+        anchorEl.textContent = `Base ${cr.anchorDate || '—'}${spentTxt}`;
+
+        if (cr.daysLeft !== null && cr.daysLeft !== undefined) {
+          daysEl.textContent = `~${cr.daysLeft}d`;
+          daysEl.style.color = cr.lowBalanceAlert ? 'var(--red)' : 'var(--blue)';
+        } else {
+          daysEl.textContent = '—';
+          daysEl.style.color = 'var(--muted)';
+        }
+        burnEl.textContent = cr.avgDailyBurn > 0 ? `~${fmtUsd(cr.avgDailyBurn, false)}/día` : 'Sin consumo reciente';
+
+        if (cr.lowBalanceAlert) {
+          const daysMsg = cr.daysLeft !== null ? ` Al ritmo actual (~${fmtUsd(cr.avgDailyBurn, false)}/día) se acaba en aprox. ${cr.daysLeft} días.` : '';
+          alertEl.innerHTML = `<div class="credit-alert-box">⚠️ Tu crédito bajó de ${fmtUsd(cr.threshold || 200, false)}.${daysMsg} Conviene recargarles pronto.</div>`;
+        } else {
+          const daysMsg = cr.daysLeft !== null ? ` (~${cr.daysLeft} días de cobertura)` : '';
+          alertEl.innerHTML = `<div class="credit-ok-box">✓ Crédito saludable${daysMsg}. Te avisaré cuando baje de ${fmtUsd(cr.threshold || 200, false)}.</div>`;
+        }
+
+        const entries = cr.entries || [];
+        if (entries.length === 0) {
+          histEl.innerHTML = '<div class="kpi-sub">Sin movimientos.</div>';
+        } else {
+          histEl.innerHTML = entries.map((e) => `
+            <div class="row-item" style="padding:7px 0;">
+              <div>
+                <div style="font-size:12px;font-weight:700;">${e.type === 'AJUSTE' ? '⚖️ Saldo confirmado' : '💸 Pago / Recarga'} · ${e.date}</div>
+                <div class="row-meta">${e.note || '—'}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-weight:800;font-size:13px;color:${e.type === 'RECARGA' ? 'var(--green)' : 'var(--text)'};">${e.type === 'RECARGA' ? '+' : ''}${fmtUsd(e.amount, false)}</span>
+                <button type="button" onclick="removeCreditEntry('${e.id}')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;">✕</button>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      // 2. Lista de Auditorías Semanales
+      const listEl = document.getElementById('auditsList');
+      const countEl = document.getElementById('auditCountSub');
+      const list = savedAudits || [];
+      countEl.textContent = `${list.length} ${list.length === 1 ? 'semana' : 'semanas'}`;
+
+      if (list.length === 0) {
+        listEl.innerHTML = '<div class="card"><div class="kpi-sub" style="margin:0;">Aún no hay auditorías cargadas. Corre el menú "9. Precargar Auditoría Nov–Dic" en tu Google Sheet o ejecuta la auditoría semanal.</div></div>';
+        return;
+      }
+
+      listEl.innerHTML = list.map((a) => {
+        const rangeTxt = `${fmtShortDate(a.startDate)} – ${fmtShortDate(a.endDate)}`;
+        let badgeHtml = '<span class="badge ok">✓ Perfecto</span>';
+        if (a.status === 'ERROR' || a.unresolvedCount > 0) {
+          badgeHtml = `<span class="badge bad">⚠ Error (${a.unresolvedCount})</span>`;
+        } else if (a.errorCount > 0) {
+          badgeHtml = `<span class="badge" style="background:#fef3c7;color:#92400e;">✓ Revisado (${a.errorCount})</span>`;
+        }
+        return `
+          <div class="audit-week-card" onclick="openAuditDetail('${a.id}')">
+            <div>
+              <div style="font-size:14px;font-weight:800;color:var(--text);">${rangeTxt}</div>
+              <div class="row-meta">${a.ordersChecked} pedidos · ${fmtUsd(a.totalBilled, false)} cobrados</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              ${badgeHtml}
+              <span style="color:var(--muted);font-size:14px;">›</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openAuditDetail(auditId) {
+      const a = (savedAudits || []).find((x) => x.id === auditId);
+      if (!a) return;
+      currentAuditId = auditId;
+      document.getElementById('auditDetailTitle').textContent = `${fmtShortDate(a.startDate)} – ${fmtShortDate(a.endDate)}`;
+      document.getElementById('auditDetailSub').textContent = `${a.ordersChecked} pedidos revisados · ${fmtUsd(a.totalBilled, false)} cobrados`;
+
+      const body = document.getElementById('auditDetailBody');
+      const errors = a.errors || [];
+      if (errors.length === 0) {
+        body.innerHTML = `
+          <div class="card" style="text-align:center;padding:24px 16px;">
+            <div style="font-size:28px;margin-bottom:8px;">✅</div>
+            <div style="font-size:16px;font-weight:800;color:var(--green);">Semana Perfecta</div>
+            <div class="kpi-sub" style="margin-top:6px;">Todos los ${a.ordersChecked} pedidos coincidieron exactamente con tus tarifas pactadas en Shipmetrend.</div>
+          </div>
+        `;
+      } else {
+        const totalDiff = errors.reduce((acc, e) => acc + Number(e.diff || 0), 0);
+        const summaryHtml = `
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div class="kpi-label">Errores Detectados</div>
+              <div style="font-size:20px;font-weight:800;color:${a.unresolvedCount > 0 ? 'var(--red)' : 'var(--green)'};margin-top:2px;">${errors.length} ${errors.length === 1 ? 'pedido' : 'pedidos'}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="kpi-label">Diferencia Total</div>
+              <div style="font-size:20px;font-weight:800;color:var(--red);margin-top:2px;">+${fmtUsd(totalDiff, false)}</div>
+            </div>
+          </div>
+        `;
+        const cardsHtml = errors.map((er) => {
+          const isRes = Boolean(er.resolved);
+          return `
+            <div class="audit-err-card ${isRes ? 'resolved' : ''}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                <div style="font-size:15px;font-weight:800;">Pedido ${er.orderNo} <span class="badge" style="background:var(--surface-2);color:var(--text-2);margin-left:4px;">${er.country || 'MX'}</span></div>
+                <span class="badge ${isRes ? 'ok' : 'bad'}">${isRes ? '✓ Revisado' : `${er.type || 'Sobrecobro'} +${fmtUsd(er.diff, false)}`}</span>
+              </div>
+              <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;">${er.product || 'Producto'} · <span style="color:var(--muted);font-weight:500;">${er.date || ''}</span></div>
+              <div style="display:flex;gap:14px;font-size:12px;margin-bottom:6px;">
+                <span>Cobrado: <b style="color:var(--red);">${fmtUsd(er.billed, false)}</b></span>
+                <span>Esperado: <b style="color:var(--green);">${fmtUsd(er.expected, false)}</b></span>
+              </div>
+              ${er.detail ? `<div class="kpi-sub" style="margin-top:0;margin-bottom:10px;line-height:1.4;">${er.detail}</div>` : ''}
+              <button type="button" class="btn-refresh" style="width:100%;padding:8px;font-size:12px;" onclick="toggleResolveAuditError('${a.id}', '${er.orderNo}', ${!isRes})">
+                ${isRes ? '↩ Reabrir error' : '✓ Marcar como revisado / resuelto'}
+              </button>
+            </div>
+          `;
+        }).join('');
+        body.innerHTML = summaryHtml + cardsHtml;
+      }
+      switchView('auditDetail');
+    }
+
+    async function toggleResolveAuditError(auditId, orderNo, resolved) {
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'resolveAuditError', key: dashboardKey, auditId: auditId, orderNo: orderNo, resolved: resolved })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Error actualizando estado');
+        savedAudits = json.audits || [];
+        renderAuditSummaryBanner();
+        openAuditDetail(auditId);
+      } catch (err) {
+        alert('Error: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    function openNewCreditForm() {
+      setCreditFormType('RECARGA');
+      document.getElementById('cAmount').value = '';
+      document.getElementById('cDate').value = nyTodayDate || new Date().toISOString().slice(0, 10);
+      document.getElementById('cNote').value = '';
+      document.getElementById('cThreshold').value = (supplierCredit && supplierCredit.threshold) ? supplierCredit.threshold : 200;
+      switchView('newCredit');
+    }
+
+    function setCreditFormType(t) {
+      creditFormType = t;
+      document.getElementById('cTypeRecarga').className = 'country-pill' + (t === 'RECARGA' ? ' active' : '');
+      document.getElementById('cTypeAjuste').className = 'country-pill' + (t === 'AJUSTE' ? ' active' : '');
+      document.getElementById('cTypeHint').textContent = t === 'RECARGA'
+        ? 'Suma dinero que acabas de enviarles (ej. US$1,000) a tu crédito actual.'
+        : 'Fija el saldo exacto que ves hoy en Shipmetrend (ej. US$136.86) como punto de partida.';
+    }
+
+    async function saveCreditEntry() {
+      const amount = parseFloat(document.getElementById('cAmount').value);
+      const dateStr = document.getElementById('cDate').value;
+      const note = document.getElementById('cNote').value.trim();
+      const threshold = parseFloat(document.getElementById('cThreshold').value) || 200;
+      if (isNaN(amount) || amount < 0) { alert('Ingresa un monto válido.'); return; }
+      const btn = document.getElementById('btnSaveCredit');
+      btn.disabled = true; btn.textContent = 'Guardando...';
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveCreditEntry',
+            key: dashboardKey,
+            item: { type: creditFormType, amount: amount, date: dateStr, note: note, threshold: threshold }
+          })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Error guardando movimiento');
+        supplierCredit = json.supplierCredit || null;
+        renderAuditSummaryBanner();
+        switchView('audit');
+      } catch (err) {
+        alert('Error: ' + (err && err.message ? err.message : err));
+      } finally {
+        btn.disabled = false; btn.textContent = 'Guardar Movimiento';
+      }
+    }
+
+    async function removeCreditEntry(id) {
+      if (!confirm('¿Eliminar este movimiento de crédito?')) return;
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'deleteCreditEntry', key: dashboardKey, id: id })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Error eliminando movimiento');
+        supplierCredit = json.supplierCredit || null;
+        renderAuditSummaryBanner();
+        renderAuditView();
+      } catch (err) {
+        alert('Error: ' + (err && err.message ? err.message : err));
+      }
     }
 
     let appFormType = 'FIJO';
@@ -2280,6 +2628,9 @@
         nyTodayDate = data.todayDate;
         savedTests = data.testProducts || [];
         savedApps = data.apps || [];
+        savedAudits = data.audits || [];
+        supplierCredit = data.supplierCredit || null;
+        renderAuditSummaryBanner();
         document.getElementById('faceIdSetupBanner').style.display = (supportsWebAuthn() && !data.hasFaceId) ? 'flex' : 'none';
         if (!data.metaConnected && !data.hasHistoricalAds) {
           try {
