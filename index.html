@@ -998,15 +998,21 @@
         </div>
       </div>
 
-      <!-- VISTA 4: AUDITORÍA SEMANAL + CRÉDITO CHINOS -->
+      <!-- VISTA 4: AUDITORÍA SEMANAL + CRÉDITO CHINOS + INVENTARIO -->
       <div id="viewAudit" style="display:none;">
         <div class="tw-header">
           <div class="tw-title-wrap">
-            <div class="tw-title-text"><h1>Auditoría Chinos</h1><div class="tw-sub">Crédito en Shipmetrend y control semanal de cobros</div></div>
+            <div class="tw-title-text"><h1>Auditoría &amp; Stock</h1><div class="tw-sub">Crédito Shipmetrend, auditorías e inventario dual</div></div>
           </div>
-          <button class="btn-refresh" style="background:var(--text);color:#fff;border-color:var(--text);" onclick="openNewCreditForm()">+ Pago</button>
+          <button class="btn-refresh" id="btnAuditTopAction" style="background:var(--text);color:#fff;border-color:var(--text);" onclick="openNewCreditForm()">+ Pago</button>
         </div>
 
+        <div class="country-pills" style="margin-bottom:12px;">
+          <button type="button" id="auditSubTabMain" class="country-pill active" onclick="setAuditSubTab('main')">🛡️ Crédito y Auditorías</button>
+          <button type="button" id="auditSubTabInv" class="country-pill" onclick="setAuditSubTab('inv')">📦 Inventario</button>
+        </div>
+
+        <div id="auditSubMain">
         <div class="card" id="creditCard">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
             <div>
@@ -1030,6 +1036,38 @@
           <div class="kpi-sub" id="auditCountSub" style="margin:0;">0 semanas</div>
         </div>
         <div id="auditsList"></div>
+        </div>
+
+        <div id="auditSubInv" style="display:none;">
+          <div id="inventoryList"></div>
+        </div>
+      </div>
+
+      <!-- EDITAR / SUMAR INVENTARIO -->
+      <div id="viewEditInventory" style="display:none;">
+        <div class="tw-header">
+          <div class="tw-title-wrap">
+            <div class="tw-title-text"><h1 id="invFormTitle">Editar Inventario</h1><div class="tw-sub" id="invFormSub">Fija tu stock inicial o suma un nuevo lote</div></div>
+          </div>
+          <button class="btn-refresh" onclick="switchView('audit'); setAuditSubTab('inv');">✕ Cerrar</button>
+        </div>
+        <div class="card">
+          <input type="hidden" id="invId" value="" />
+          <div class="field">
+            <label>Acción</label>
+            <div class="country-pills" style="margin-bottom:0;">
+              <button type="button" id="invActSet" class="country-pill active" onclick="setInvFormMode('SET')">✏️ Fijar Stock Inicial</button>
+              <button type="button" id="invActRestock" class="country-pill" onclick="setInvFormMode('RESTOCK')">+ Sumar Lote Nuevo</button>
+            </div>
+            <div class="kpi-sub" id="invModeHint" style="margin-top:6px;">Define cuántas unidades tienes hoy para empezar a descontar desde esta fecha.</div>
+          </div>
+          <div class="grid-2" style="margin-bottom:0;">
+            <div class="field"><label id="invQtyLabel">Unidades Iniciales</label><input id="invQty" type="number" inputmode="numeric" step="1" placeholder="Ej. 5000" /></div>
+            <div class="field" id="invDateWrap"><label>Fecha de Corte</label><input id="invDate" type="date" /></div>
+          </div>
+          <div class="field"><label>Avisarme cuando queden menos de (días)</label><input id="invAlertDays" type="number" inputmode="numeric" step="1" value="10" /></div>
+          <button class="btn-primary" id="btnSaveInv" onclick="saveInventoryEntry()">Guardar Inventario</button>
+        </div>
       </div>
 
       <!-- DETALLE DE AUDITORÍA SEMANAL -->
@@ -1125,7 +1163,7 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzslq0pmYXe31qMdj3WhtfJ6V8ZqWNpBrQ5n9cFYiwWSalabmpQsS-d0i8MWgzuzaY_/exec";
     let dashboardKey = "";
-    let currentData = null, selectedStart = null, selectedEnd = null, selectedMonth = null, nyTodayDate = null, savedTests = [], savedApps = [], savedAudits = [], supplierCredit = null, currentAuditId = null, creditFormType = 'RECARGA';
+    let currentData = null, selectedStart = null, selectedEnd = null, selectedMonth = null, nyTodayDate = null, savedTests = [], savedApps = [], savedAudits = [], supplierCredit = null, inventoryData = null, currentAuditId = null, creditFormType = 'RECARGA', auditSubTab = 'main', invFormMode = 'SET';
 
     function bytesToB64Url(buf) {
       const bytes = new Uint8Array(buf);
@@ -1340,16 +1378,149 @@
       document.getElementById('viewAudit').style.display = name === 'audit' ? 'block' : 'none';
       document.getElementById('viewAuditDetail').style.display = name === 'auditDetail' ? 'block' : 'none';
       document.getElementById('viewNewCredit').style.display = name === 'newCredit' ? 'block' : 'none';
+      document.getElementById('viewEditInventory').style.display = name === 'editInv' ? 'block' : 'none';
       document.getElementById('viewEditors').style.display = name === 'editors' ? 'block' : 'none';
       document.getElementById('navDash').className = 'nav-btn' + (name === 'dash' ? ' active' : '');
       document.getElementById('navTests').className = 'nav-btn' + (name === 'tests' || name === 'detail' || name === 'new' ? ' active' : '');
       document.getElementById('navApps').className = 'nav-btn' + (name === 'apps' || name === 'newApp' ? ' active' : '');
-      document.getElementById('navAudit').className = 'nav-btn' + (name === 'audit' || name === 'auditDetail' || name === 'newCredit' ? ' active' : '');
+      document.getElementById('navAudit').className = 'nav-btn' + (name === 'audit' || name === 'auditDetail' || name === 'newCredit' || name === 'editInv' ? ' active' : '');
       document.getElementById('navEditors').className = 'nav-btn' + (name === 'editors' ? ' active' : '');
       if (name === 'tests') renderSavedTests();
       if (name === 'apps') renderSavedApps();
-      if (name === 'audit') renderAuditView();
+      if (name === 'audit') { renderAuditView(); renderInventoryView(); }
       window.scrollTo(0, 0);
+    }
+
+    function setAuditSubTab(tab) {
+      auditSubTab = tab;
+      document.getElementById('auditSubTabMain').className = 'country-pill' + (tab === 'main' ? ' active' : '');
+      document.getElementById('auditSubTabInv').className = 'country-pill' + (tab === 'inv' ? ' active' : '');
+      document.getElementById('auditSubMain').style.display = tab === 'main' ? 'block' : 'none';
+      document.getElementById('auditSubInv').style.display = tab === 'inv' ? 'block' : 'none';
+      document.getElementById('btnAuditTopAction').style.display = tab === 'main' ? 'inline-block' : 'none';
+      if (tab === 'inv') renderInventoryView();
+    }
+
+    function renderInventoryView() {
+      const listEl = document.getElementById('inventoryList');
+      if (!listEl) return;
+      const items = (inventoryData && Array.isArray(inventoryData.items)) ? inventoryData.items : [];
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="card"><div class="kpi-sub" style="margin:0;">Sin productos de inventario configurados.</div></div>';
+        return;
+      }
+      listEl.innerHTML = items.map((it) => {
+        let badge = '<span class="badge" style="background:var(--surface-2);color:var(--muted);">Pendiente stock</span>';
+        if (it.configured) {
+          if (it.lowStockAlert) {
+            badge = `<span class="badge bad">⚠ Quedan ~${it.daysLeft}d</span>`;
+          } else if (it.mismatchAlert) {
+            badge = `<span class="badge" style="background:#fef3c7;color:#92400e;">⚠ Descuadre (${it.diff > 0 ? '+' : ''}${it.diff})</span>`;
+          } else {
+            badge = '<span class="badge ok">✓ Calzado</span>';
+          }
+        }
+        const unitLbl = it.mode === 'PEDIDOS' ? 'bolsas' : 'u';
+        const shopVal = it.configured ? `${Number(it.shopifyStock).toLocaleString('en-US')} ${unitLbl}` : '—';
+        const chVal = it.configured ? `${Number(it.chineseStock).toLocaleString('en-US')} ${unitLbl}` : '—';
+        const burnTxt = it.avgDaily > 0 ? `${it.avgDaily} ${unitLbl}/día` : 'Sin ventas aún';
+        const daysTxt = it.daysLeft !== null && it.daysLeft !== undefined ? `~${it.daysLeft} días` : '—';
+
+        let alertsHtml = '';
+        if (it.lowStockAlert) {
+          alertsHtml += `<div class="credit-alert-box">⚠️ Te queda inventario para aprox. <b>${it.daysLeft} días</b> (alerta ≤ ${it.alertDays} días). Conviene reponer pronto.</div>`;
+        }
+        if (it.mismatchAlert) {
+          alertsHtml += `<div class="credit-alert-box" style="background:#fffbeb;border-color:#fde68a;color:#92400e;">⚠️ Descuadre Shopify vs Chinos: Shopify descontó <b>${it.shopifyUsed}</b> y Chinos <b>${it.chineseUsed}</b> (diferencia: <b>${it.diff > 0 ? '+' : ''}${it.diff} ${unitLbl}</b>).</div>`;
+        }
+
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <div>
+                <div style="font-size:15px;font-weight:800;color:var(--text);">${it.name}</div>
+                <div class="row-meta">${it.configured ? `Desde ${it.startDate} · Inicial: ${Number(it.initialStock).toLocaleString('en-US')}${it.restocks > 0 ? ` (+${Number(it.restocks).toLocaleString('en-US')} lotes)` : ''}` : 'Aún no ingresas el stock inicial'}</div>
+              </div>
+              ${badge}
+            </div>
+            <div class="grid-2" style="margin-bottom:8px;">
+              <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:9px 10px;">
+                <div class="kpi-label">Stock Shopify</div>
+                <div style="font-size:17px;font-weight:800;color:var(--text);margin-top:2px;">${shopVal}</div>
+                <div class="kpi-sub">-${Number(it.shopifyUsed || 0).toLocaleString('en-US')} vendidas</div>
+              </div>
+              <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:9px 10px;">
+                <div class="kpi-label">Stock Chinos</div>
+                <div style="font-size:17px;font-weight:800;color:${it.mismatchAlert ? 'var(--amber)' : 'var(--text)'};margin-top:2px;">${chVal}</div>
+                <div class="kpi-sub">-${Number(it.chineseUsed || 0).toLocaleString('en-US')} facturadas</div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:8px;">
+              <span>Ritmo (7d): <b>${burnTxt}</b></span>
+              <span>Cobertura: <b style="color:${it.lowStockAlert ? 'var(--red)' : 'var(--blue)'};">${daysTxt}</b></span>
+            </div>
+            ${alertsHtml}
+            <div style="display:flex;gap:8px;margin-top:10px;">
+              <button type="button" class="btn-refresh" style="flex:1;padding:8px;font-size:12px;" onclick="openEditInventory('${it.id}', 'SET')">✏️ Fijar Stock</button>
+              <button type="button" class="btn-refresh" style="flex:1;padding:8px;font-size:12px;" onclick="openEditInventory('${it.id}', 'RESTOCK')">+ Sumar Lote</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openEditInventory(id, mode) {
+      const it = (inventoryData && inventoryData.items || []).find((x) => x.id === id);
+      if (!it) return;
+      document.getElementById('invId').value = it.id;
+      document.getElementById('invFormTitle').textContent = it.name;
+      document.getElementById('invFormSub').textContent = it.mode === 'PEDIDOS' ? 'Descuenta 1 bolsa por pedido' : 'Descuenta por unidad vendida';
+      document.getElementById('invQty').value = (mode === 'SET' && it.configured) ? it.initialStock : '';
+      document.getElementById('invDate').value = it.startDate || nyTodayDate || new Date().toISOString().slice(0, 10);
+      document.getElementById('invAlertDays').value = it.alertDays || 10;
+      setInvFormMode(mode || 'SET');
+      switchView('editInv');
+    }
+
+    function setInvFormMode(mode) {
+      invFormMode = mode;
+      document.getElementById('invActSet').className = 'country-pill' + (mode === 'SET' ? ' active' : '');
+      document.getElementById('invActRestock').className = 'country-pill' + (mode === 'RESTOCK' ? ' active' : '');
+      document.getElementById('invQtyLabel').textContent = mode === 'SET' ? 'Unidades Iniciales' : 'Unidades a Sumar (+u)';
+      document.getElementById('invDateWrap').style.display = mode === 'SET' ? 'block' : 'none';
+      document.getElementById('invModeHint').textContent = mode === 'SET'
+        ? 'Define cuántas unidades tienes hoy para empezar a descontar desde esta fecha.'
+        : 'Suma un nuevo lote comprado (ej. +5000 unidades) a tu stock actual.';
+    }
+
+    async function saveInventoryEntry() {
+      const id = document.getElementById('invId').value;
+      const qty = parseInt(document.getElementById('invQty').value, 10);
+      const dateStr = document.getElementById('invDate').value;
+      const alertDays = parseInt(document.getElementById('invAlertDays').value, 10) || 10;
+      if (isNaN(qty) || qty < 0) { alert('Ingresa una cantidad válida.'); return; }
+      const btn = document.getElementById('btnSaveInv');
+      btn.disabled = true; btn.textContent = 'Guardando...';
+      try {
+        const payload = invFormMode === 'RESTOCK'
+          ? { id: id, actionType: 'RESTOCK', addQty: qty, alertDays: alertDays }
+          : { id: id, actionType: 'SET', initialStock: qty, startDate: dateStr, alertDays: alertDays };
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveInventory', key: dashboardKey, item: payload })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Error guardando inventario');
+        inventoryData = json.inventory || null;
+        renderAuditSummaryBanner();
+        switchView('audit');
+        setAuditSubTab('inv');
+      } catch (err) {
+        alert('Error: ' + (err && err.message ? err.message : err));
+      } finally {
+        btn.disabled = false; btn.textContent = 'Guardar Inventario';
+      }
     }
 
     function renderAuditSummaryBanner() {
@@ -1357,7 +1528,9 @@
       if (!el) return;
       const unresolvedTotal = (savedAudits || []).reduce((acc, a) => acc + Number(a.unresolvedCount || 0), 0);
       const lowCredit = Boolean(supplierCredit && supplierCredit.configured && supplierCredit.lowBalanceAlert);
-      if (!lowCredit && unresolvedTotal === 0) {
+      const lowStockCount = Number((inventoryData && inventoryData.lowStockCount) || 0);
+      const mismatchCount = Number((inventoryData && inventoryData.mismatchCount) || 0);
+      if (!lowCredit && unresolvedTotal === 0 && lowStockCount === 0 && mismatchCount === 0) {
         el.style.display = 'none';
         return;
       }
@@ -1366,10 +1539,16 @@
         const dTxt = supplierCredit.daysLeft !== null ? ` (~${supplierCredit.daysLeft} días)` : '';
         parts.push(`Crédito chinos bajo: ${fmtTwUsd(supplierCredit.estimatedBalance)}${dTxt}`);
       }
+      if (lowStockCount > 0) {
+        parts.push(`${lowStockCount} ${lowStockCount === 1 ? 'producto con ≤10 días de stock' : 'productos con ≤10 días de stock'}`);
+      }
+      if (mismatchCount > 0) {
+        parts.push(`Descuadre de inventario (${mismatchCount})`);
+      }
       if (unresolvedTotal > 0) {
         parts.push(`${unresolvedTotal} ${unresolvedTotal === 1 ? 'error de cobro' : 'errores de cobro'} sin revisar`);
       }
-      el.className = 'audit-banner' + (lowCredit ? '' : ' warn');
+      el.className = 'audit-banner' + (lowCredit || lowStockCount > 0 ? '' : ' warn');
       el.innerHTML = `<span>⚠️ ${parts.join(' · ')}</span><span style="white-space:nowrap;">Ver →</span>`;
       el.style.display = 'flex';
     }
@@ -2661,6 +2840,7 @@
         savedApps = data.apps || [];
         savedAudits = data.audits || [];
         supplierCredit = data.supplierCredit || null;
+        inventoryData = data.inventory || null;
         renderAuditSummaryBanner();
         document.getElementById('faceIdSetupBanner').style.display = (supportsWebAuthn() && !data.hasFaceId) ? 'flex' : 'none';
         if (!data.metaConnected && !data.hasHistoricalAds) {
