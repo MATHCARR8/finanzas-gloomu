@@ -49,7 +49,7 @@
       width: 100%;
       max-width: 440px;
       margin: 0 auto;
-      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(88px + env(safe-area-inset-bottom, 0px));
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(126px + env(safe-area-inset-bottom, 0px));
     }
 
     /* Minimalist Top Counter (Triple Whale clean strip) */
@@ -166,13 +166,14 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 15px 16px;
+      padding: 15px 15px;
       margin-bottom: 10px;
       box-shadow: var(--shadow);
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      gap: 10px;
+      gap: 8px;
+      overflow: hidden;
     }
     .pin-card.profit-pos {
       background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
@@ -182,7 +183,7 @@
       background: linear-gradient(135deg, #fff1f2 0%, #fff5f5 100%);
       border-color: var(--red-border);
     }
-    .pin-left { min-width: 0; flex: 1; }
+    .pin-left { min-width: 0; flex: 1 1 auto; }
     .pin-label {
       display: flex;
       align-items: center;
@@ -201,11 +202,14 @@
       flex-shrink: 0;
     }
     .pin-val {
-      font-size: 27px;
+      font-size: clamp(19px, 5.6vw, 25px);
       font-weight: 700;
-      letter-spacing: -0.7px;
+      letter-spacing: -0.6px;
       color: var(--text);
-      line-height: 1.1;
+      line-height: 1.12;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       font-variant-numeric: tabular-nums;
     }
     .pin-card.profit-pos .pin-val { color: #065f46; }
@@ -216,9 +220,11 @@
       align-items: flex-end;
       gap: 4px;
       flex-shrink: 0;
+      max-width: 44%;
+      min-width: 0;
     }
-    .pin-meta { font-size: 11px; color: var(--muted); font-weight: 500; text-align: right; white-space: nowrap; }
-    .spark { width: 58px; height: 22px; display: block; opacity: 0.9; }
+    .pin-meta { font-size: 10.5px; color: var(--muted); font-weight: 500; text-align: right; line-height: 1.25; white-space: normal; word-break: break-word; }
+    .spark { width: 54px; height: 20px; display: block; opacity: 0.9; flex-shrink: 0; }
 
     /* Standard Clean Cards (User's extra sections below Pins) */
     .card {
@@ -240,7 +246,7 @@
       box-shadow: var(--shadow);
     }
     .kpi-label { font-size: 11px; color: var(--muted); font-weight: 600; }
-    .kpi-val { font-size: 20px; font-weight: 700; margin-top: 4px; color: var(--text); overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+    .kpi-val { font-size: clamp(16px, 4.8vw, 20px); font-weight: 700; margin-top: 4px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
     .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .section-title { font-size: 12px; font-weight: 700; color: var(--text-2); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
 
@@ -568,8 +574,10 @@
       padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
       z-index: 50;
     }
-    .bottom-nav-inner { max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-    .nav-btn { background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 11px; padding: 10px 4px; font-size: 11px; font-weight: 700; cursor: pointer; text-align: center; white-space: nowrap; }
+    .bottom-nav-inner { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+    .nav-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .nav-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .nav-btn { background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 11px; padding: 9px 6px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .nav-btn.active { background: var(--text); border-color: var(--text); color: #ffffff; }
     .audit-banner { display:none; background: var(--red-bg); border: 1px solid #fecdd3; color: #9f1239; border-radius: 12px; padding: 10px 12px; font-size: 12px; font-weight: 600; margin-bottom: 12px; cursor: pointer; align-items: center; justify-content: space-between; gap: 8px; }
     .audit-banner.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
@@ -1061,6 +1069,22 @@
           <button class="btn-primary" id="btnSaveCredit" onclick="saveCreditEntry()">Guardar Movimiento</button>
         </div>
       </div>
+
+      <!-- VISTA 5: EDITORES (PLACEHOLDER PARA COMPLETAR) -->
+      <div id="viewEditors" style="display:none;">
+        <div class="tw-header">
+          <div class="tw-title-wrap">
+            <div class="tw-title-text"><h1>Editores</h1><div class="tw-sub">Control de videos, entregas y pagos a editores</div></div>
+          </div>
+        </div>
+        <div class="card" style="text-align:center;padding:28px 18px;">
+          <div style="font-size:32px;margin-bottom:10px;">🎬</div>
+          <div style="font-size:16px;font-weight:800;color:var(--text);">Sección de Editores</div>
+          <div class="kpi-sub" style="margin-top:8px;white-space:normal;line-height:1.45;">
+            Espacio reservado para llevar el control de tus editores, videos entregados, costos por creativo y pagos mensuales. La completamos cuando quieras.
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1086,10 +1110,15 @@
 
   <div id="bottomNav" class="bottom-nav" style="display:none;">
     <div class="bottom-nav-inner">
-      <button class="nav-btn active" id="navDash" onclick="switchView('dash')">📊 Summary</button>
-      <button class="nav-btn" id="navTests" onclick="switchView('tests')">📦 Productos</button>
-      <button class="nav-btn" id="navApps" onclick="switchView('apps')">🧩 Apps</button>
-      <button class="nav-btn" id="navAudit" onclick="switchView('audit')">🛡️ Auditoría</button>
+      <div class="nav-row-3">
+        <button class="nav-btn active" id="navDash" onclick="switchView('dash')">📊 Summary</button>
+        <button class="nav-btn" id="navTests" onclick="switchView('tests')">📦 Productos</button>
+        <button class="nav-btn" id="navApps" onclick="switchView('apps')">🧩 Apps</button>
+      </div>
+      <div class="nav-row-2">
+        <button class="nav-btn" id="navAudit" onclick="switchView('audit')">🛡️ Auditoría</button>
+        <button class="nav-btn" id="navEditors" onclick="switchView('editors')">🎬 Editores</button>
+      </div>
     </div>
   </div>
 
@@ -1311,10 +1340,12 @@
       document.getElementById('viewAudit').style.display = name === 'audit' ? 'block' : 'none';
       document.getElementById('viewAuditDetail').style.display = name === 'auditDetail' ? 'block' : 'none';
       document.getElementById('viewNewCredit').style.display = name === 'newCredit' ? 'block' : 'none';
+      document.getElementById('viewEditors').style.display = name === 'editors' ? 'block' : 'none';
       document.getElementById('navDash').className = 'nav-btn' + (name === 'dash' ? ' active' : '');
       document.getElementById('navTests').className = 'nav-btn' + (name === 'tests' || name === 'detail' || name === 'new' ? ' active' : '');
       document.getElementById('navApps').className = 'nav-btn' + (name === 'apps' || name === 'newApp' ? ' active' : '');
       document.getElementById('navAudit').className = 'nav-btn' + (name === 'audit' || name === 'auditDetail' || name === 'newCredit' ? ' active' : '');
+      document.getElementById('navEditors').className = 'nav-btn' + (name === 'editors' ? ' active' : '');
       if (name === 'tests') renderSavedTests();
       if (name === 'apps') renderSavedApps();
       if (name === 'audit') renderAuditView();
